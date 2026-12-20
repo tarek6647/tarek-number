@@ -49,9 +49,9 @@ def make_crowd_sound():
         low_r = low_r * 0.92 + noise_r * 0.08
         left[i] += (low_l * 0.22 + noise_l * 0.03) * envelope * swell
         right[i] += (low_r * 0.22 + noise_r * 0.03) * envelope * swell
-    for _ in range(260):
+    for _ in range(60):
         start = random.randint(0, total - 9000)
-        strength = random.uniform(0.3, 0.8)
+        strength = random.uniform(0.08, 0.2)
         pan = random.uniform(0.25, 0.95)
         length = random.randint(1800, 3600)
         previous = 0.0
@@ -62,7 +62,7 @@ def make_crowd_sound():
             previous = noise
             left[start + j] += clap * pan
             right[start + j] += clap * (1.2 - pan)
-    for start_time, frequency in [(0.8, 1900), (2.2, 2100), (3.6, 1800)]:
+    for start_time, frequency in [(0.1, 523), (0.4, 659), (0.7, 784)]:
         start = int(start_time * sample_rate)
         length = int(0.55 * sample_rate)
         for j in range(length):
