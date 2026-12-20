@@ -123,8 +123,10 @@ class NumberGame(App):
         self.lose_logo = find_file(["lose_logo.jpeg", "lose_logo.jpg", "lose_logo.png"])
         self.win_file = make_crowd_sound()
         self.lose_file = make_lose_sound()
+        self.start_file = make_lose_sound([(523.25, 0.18), (659.25, 0.18), (783.99, 0.18), (1046.50, 0.40)], "start_music.wav")
         self.manager.add_widget(self.make_menu())
         self.manager.add_widget(self.make_game())
+        self.play(self.start_file)
         return self.manager
 
     def play(self, filename):
