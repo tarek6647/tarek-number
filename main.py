@@ -28,7 +28,7 @@ def find_file(names):
     return None
 
 def make_crowd_sound():
-    path = os.path.join(BASE_DIR, "crowd_soft.wav")
+    path = os.path.join(BASE_DIR, "crowd_soft2.wav")
     if os.path.exists(path) and os.path.getsize(path) > 1000:
         return path
     random.seed(11)
@@ -45,8 +45,8 @@ def make_crowd_sound():
         swell = 0.8 + 0.2 * math.sin(2 * math.pi * 0.35 * t)
         noise_l = random.uniform(-1, 1)
         noise_r = random.uniform(-1, 1)
-        low_l = low_l * 0.45 + noise_l * 0.55
-        low_r = low_r * 0.45 + noise_r * 0.55
+        low_l = low_l * 0.92 + noise_l * 0.08 
+        low_r = low_r * 0.92 + noise_r * 0.08
         left[i] += (low_l * 0.22 + noise_l * 0.03) * envelope * swell
         right[i] += (low_r * 0.22 + noise_r * 0.03) * envelope * swell
     for _ in range(260):
