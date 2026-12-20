@@ -85,12 +85,12 @@ def make_crowd_sound():
     except Exception:
         return None
 
-def make_lose_sound():
-    path = os.path.join(BASE_DIR, "lose_clear.wav")
+def make_lose_sound(notes=None, filename="lose_clear.wav"):
+    path = os.path.join(BASE_DIR, filename)
     if os.path.exists(path) and os.path.getsize(path) > 1000:
         return path
     sample_rate = 44100
-    notes = [(392.00, 0.35), (369.99, 0.35), (349.23, 0.35), (311.13, 0.80)]
+    notes = notes or [(392.00, 0.35), (369.99, 0.35), (349.23, 0.35), (311.13, 0.80)]
     try:
         with wave.open(path, "w") as f:
             f.setnchannels(1)
