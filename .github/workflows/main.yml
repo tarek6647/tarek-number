@@ -29,7 +29,7 @@ jobs:
           sed -i 's/^android.api =.*/android.api = 33/' buildozer.spec
           sed -i -E 's|^#? ?p4a.branch =.*|p4a.branch = v2024.01.21|' buildozer.spec
                   sed -i -E 's|^#? ?icon.filename =.*|icon.filename = %(source.dir)s/icon.jpeg|' buildozer.spec  
-          sed -i -E 's|^#? ?presplash.filename = .*|presplash.filename = %(source.dir)s/icon.jpeg|' buildozer.spec
+          sed -i -E 's|^#? ?presplash.filename = .*|presplash.filename = icon.jpeg|' buildozer.spec
  yes |  buildozer android debug
       - uses: actions/upload-artifact@v4
         with:
