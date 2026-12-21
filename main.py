@@ -158,7 +158,7 @@ class Game(App):
             score = self.attempts * 10 + self.max_num
             self.save_best(score)
             if self.win_snd: self.win_snd.play()
-            self.show_end("YOU WIN!", "win_logo.jpeg", f"The number was {self.number}   Score: {score}   Best: {self.best}")
+            self.show_end("YOU WIN!", "win_logo.jpeg", f"The number was {self.number}   \nScore: {score}   Best: {self.best}")
             return
         self.attempts -= 1
         self.att_lbl.text = f"Attempts left: {self.attempts}"
