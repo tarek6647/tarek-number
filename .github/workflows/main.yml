@@ -17,7 +17,7 @@ jobs:
           sudo apt update
           sudo apt install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
           pip install --upgrade pip
-          pip install buildozer cython==0.29.36
+          pip install buildozer==1.5.0 cython==0.29.36
           buildozer init
           sed -i 's/^title =.*/title = Tarek Number/' buildozer.spec
           sed -i 's/^package.name =.*/package.name = tareknumber/' buildozer.spec
