@@ -6,6 +6,8 @@ from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.button import Button
 from kivy.uix.label import Label
 from kivy.uix.image import Image
+from kivy.uix.widget import Widget
+from kivy.graphics import Color, Rectangle
 from kivy.core.audio import SoundLoader
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -26,22 +28,31 @@ def make_wav(name, notes, vol=0.35):
         w.writeframes(frames)
     return SoundLoader.load(path)
 
+def dark_overlay(alpha=0.62):
+    w = Widget(size_hint=(1, 1))
+    with w.canvas:
+        Color(0, 0, 0.08, alpha)
+        rect = Rectangle(pos=w.pos, size=w.size)
+    w.bind(pos=lambda x, v: setattr(rect, "pos", v), size=lambda x, v: setattr(rect, "size", v))
+    return w
+
 def bg_screen(name):
     s = Screen(name=name)
     root = FloatLayout()
     p = os.path.join(BASE_DIR, "background.jpeg")
     if os.path.exists(p):
         root.add_widget(Image(source=p, allow_stretch=True, keep_ratio=False, size_hint=(1, 1)))
-    lay = BoxLayout(orientation="vertical", padding=25, spacing=12, size_hint=(0.92, 0.94), pos_hint={"center_x": 0.5, "center_y": 0.5})
+    root.add_widget(dark_overlay())
+    lay = BoxLayout(orientation="vertical", padding=25, spacing=14, size_hint=(0.92, 0.96), pos_hint={"center_x": 0.5, "center_y": 0.5})
     root.add_widget(lay)
     s.add_widget(root)
     return s, lay
 
-def btn(text, color=(0.1, 0.5, 0.9, 0.92), size=30):
-    return Button(text=text, font_size=size, bold=True, background_color=color, background_normal="")
+def btn(text, color=(0.1, 0.5, 0.9, 1), size="28sp", height="72dp"):
+    return Button(text=text, font_size=size, bold=True, background_color=color[:3] + (1,), background_normal="", size_hint_y=None, height=height)
 
-def lbl(text, size=30, color=(1, 1, 1, 1)):
-    return Label(text=text, font_size=size, bold=True, color=color, halign="center", valign="middle")
+def lbl(text, size="28sp", color=(1, 1, 1, 1), height="52dp"):
+    return Label(text=text, font_size=size, bold=True, color=color, halign="center", valign="middle", size_hint_y=None, height=height)
 
 class Game(App):
     def build(self):
@@ -56,35 +67,46 @@ class Game(App):
         self.best = self.load_best()
         self.manager = ScreenManager()
         menu, ml = bg_screen("menu")
-        ml.add_widget(lbl("GUESS THE NUMBER", 42, (1, .9, .2, 1)))
-        self.best_lbl = lbl(f"BEST SCORE: {self.best}", 28)
+        ml.add_widget(Widget())
+        ml.add_widget(lbl("GUESS THE NUMBER", "40sp", (1, .9, .2, 1), "70dp"))
+        self.best_lbl = lbl(f"BEST SCORE: {self.best}", "26sp")
         ml.add_widget(self.best_lbl)
-        for text, mx, att, col in [("EASY  1-10",10,5,(.1,.7,.3,.95)),("MEDIUM  1-50",50,7,(.95,.6,.1,.95)),("HARD  1-100",100,10,(.85,.2,.2,.95))]:
+        for text, mx, att, col in [("EASY  1-10",10,5,(.05,.65,.25,1)),("MEDIUM  1-50",50,7,(.95,.55,.05,1)),("HARD  1-100",100,10,(.85,.15,.15,1))]:
             b = btn(text, col); b.bind(on_press=lambda x, m=mx, a=att: self.start(m, a)); ml.add_widget(b)
-        e = btn("EXIT", (.3,.3,.3,.95)); e.bind(on_press=lambda x: self.stop()); ml.add_widget(e)
+        e = btn("EXIT", (.25,.25,.25,1)); e.bind(on_press=lambda x: self.stop()); ml.add_widget(e)
+        ml.add_widget(Widget())
         self.manager.add_widget(menu)
         game, gl = bg_screen("game")
-        self.hint = lbl("", 30); gl.add_widget(self.hint)
-        self.display = lbl("", 54, (1,.95,.3,1)); gl.add_widget(self.display)
-        self.msg = lbl("", 30); gl.add_widget(self.msg)
-        self.att_lbl = lbl("", 26); gl.add_widget(self.att_lbl)
+        self.hint = lbl("", "26sp"); gl.add_widget(self.hint)
+        self.display = lbl("", "56sp", (1,.95,.3,1), "84dp"); gl.add_widget(self.display)
+        self.msg = lbl("", "30sp"); gl.add_widget(self.msg)
+        self.att_lbl = lbl("", "24sp", (1,1,1,1), "44dp"); gl.add_widget(self.att_lbl)
         for row in ["123","456","789","C0<"]:
-            r = BoxLayout(spacing=8)
+            r = BoxLayout(spacing=10, size_hint_y=None, height="76dp")
             for ch in row:
-                b = btn(ch, (.15,.35,.75,.92), 32)
+                b = btn(ch, (.1,.3,.85,1), "32sp", "76dp")
                 b.bind(on_press=lambda x, c=ch: self.key(c)); r.add_widget(b)
             gl.add_widget(r)
-        enter = btn("ENTER", (.1,.7,.3,.95), 34); enter.bind(on_press=lambda x: self.check()); gl.add_widget(enter)
-        back = btn("BACK TO MENU", (.3,.3,.3,.92), 24); back.bind(on_press=lambda x: self.to_menu()); gl.add_widget(back)
+        enter = btn("ENTER", (.05,.65,.25,1), "32sp", "80dp"); enter.bind(on_press=lambda x: self.check()); gl.add_widget(enter)
+        back = btn("BACK TO MENU", (.25,.25,.25,1), "22sp", "60dp"); back.bind(on_press=lambda x: self.to_menu()); gl.add_widget(back)
         self.manager.add_widget(game)
-        end, el = bg_screen("end")
-        self.end_title = lbl("", 44, (1,.9,.2,1)); el.add_widget(self.end_title)
-        p = os.path.join(BASE_DIR, "lose_logo.jpeg")
-        self.end_img = Image(source=p if os.path.exists(p) else "", allow_stretch=True, keep_ratio=True)
-        el.add_widget(self.end_img)
-        self.end_msg = lbl("", 30); el.add_widget(self.end_msg)
-        again = btn("PLAY AGAIN", (.1,.7,.3,.95)); again.bind(on_press=lambda x: self.start(self.max_num, self.max_att)); el.add_widget(again)
-        menu_b = btn("BACK TO MENU", (.15,.35,.75,.95)); menu_b.bind(on_press=lambda x: self.to_menu()); el.add_widget(menu_b)
+        end = Screen(name="end")
+        eroot = FloatLayout()
+        self.end_img = Image(source="", allow_stretch=True, keep_ratio=False, size_hint=(1, 1))
+        eroot.add_widget(self.end_img)
+        panel = Widget(size_hint=(1, 0.42), pos_hint={"x": 0, "y": 0})
+        with panel.canvas:
+            Color(0, 0, 0, 0.72)
+            prect = Rectangle(pos=panel.pos, size=panel.size)
+        panel.bind(pos=lambda x, v: setattr(prect, "pos", v), size=lambda x, v: setattr(prect, "size", v))
+        eroot.add_widget(panel)
+        el = BoxLayout(orientation="vertical", padding=25, spacing=12, size_hint=(0.92, 0.42), pos_hint={"center_x": 0.5, "y": 0})
+        self.end_title = lbl("", "42sp", (1,.9,.2,1), "62dp"); el.add_widget(self.end_title)
+        self.end_msg = lbl("", "26sp", (1,1,1,1), "86dp"); el.add_widget(self.end_msg)
+        again = btn("PLAY AGAIN", (.05,.65,.25,1)); again.bind(on_press=lambda x: self.start(self.max_num, self.max_att)); el.add_widget(again)
+        menu_b = btn("BACK TO MENU", (.1,.3,.85,1)); menu_b.bind(on_press=lambda x: self.to_menu()); el.add_widget(menu_b)
+        eroot.add_widget(el)
+        end.add_widget(eroot)
         self.manager.add_widget(end)
         return self.manager
     def best_path(self):
@@ -120,6 +142,13 @@ class Game(App):
         elif ch == "<": self.entry = self.entry[:-1]
         elif len(self.entry) < 3: self.entry += ch
         self.display.text = self.entry or "?"
+    def show_end(self, title, img_name, msg):
+        self.end_title.text = title
+        p = os.path.join(BASE_DIR, img_name)
+        self.end_img.source = p if os.path.exists(p) else ""
+        self.end_img.reload()
+        self.end_msg.text = msg
+        self.manager.current = "end"
     def check(self):
         self.play_click()
         if not self.entry:
@@ -129,20 +158,16 @@ class Game(App):
             score = self.attempts * 10 + self.max_num
             self.save_best(score)
             if self.win_snd: self.win_snd.play()
-            self.end_title.text = "YOU WIN!"
-            self.end_img.opacity = 0
-            self.end_msg.text = f"The number was {self.number}\nScore: {score}\nBest: {self.best}"
-            self.manager.current = "end"; return
+            self.show_end("YOU WIN!", "win_logo.jpeg", f"The number was {self.number}   Score: {score}   Best: {self.best}")
+            return
         self.attempts -= 1
         self.att_lbl.text = f"Attempts left: {self.attempts}"
         if self.attempts <= 0:
             if self.lose_snd: self.lose_snd.play()
-            self.end_title.text = "YOU LOSE"
-            self.end_img.opacity = 1
-            self.end_msg.text = f"The number was {self.number}\nBest: {self.best}"
-            self.manager.current = "end"; return
+            self.show_end("YOU LOSE", "lose_logo.jpeg", f"The number was {self.number}   Best: {self.best}")
+            return
         self.msg.text = "Too high!" if guess > self.number else "Too low!"
-        self.msg.color = (1,.55,.1,1) if guess > self.number else (.3,.8,1,1)
+        self.msg.color = (1,.6,.1,1) if guess > self.number else (.35,.85,1,1)
 
 if __name__ == "__main__":
     Game().run()
