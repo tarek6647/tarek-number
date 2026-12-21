@@ -1,255 +1,148 @@
-import random
-import os
-import math
-import wave
-import struct
-
+import random, os, math, wave, struct, tempfile
 from kivy.app import App
 from kivy.uix.screenmanager import ScreenManager, Screen
 from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.button import Button
 from kivy.uix.label import Label
-from kivy.uix.textinput import TextInput
 from kivy.uix.image import Image
 from kivy.core.audio import SoundLoader
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+TMP = tempfile.gettempdir()
 
-def btn(text, font_size, color, height):
-    return Button(text=text, font_size=font_size, background_normal="", background_color=color, size_hint=(1, None), height=height)
+def make_wav(name, notes, vol=0.35):
+    path = os.path.join(TMP, name)
+    rate = 22050
+    frames = b""
+    for freq, dur in notes:
+        n = int(rate * dur)
+        for i in range(n):
+            env = min(1, i / 500) * min(1, (n - i) / 1500)
+            v = int(32767 * vol * env * math.sin(2 * math.pi * freq * i / rate))
+            frames += struct.pack("<h", v)
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+        w.writeframes(frames)
+    return SoundLoader.load(path)
 
-def find_file(names):
-    folders = [BASE_DIR, "/storage/emulated/0", "/sdcard"]
-    for name in names:
-        for folder in folders:
-            path = os.path.join(folder, name)
-            if os.path.exists(path):
-                return path
-    return None
+def bg_screen(name):
+    s = Screen(name=name)
+    root = FloatLayout()
+    p = os.path.join(BASE_DIR, "background.jpeg")
+    if os.path.exists(p):
+        root.add_widget(Image(source=p, allow_stretch=True, keep_ratio=False, size_hint=(1, 1)))
+    lay = BoxLayout(orientation="vertical", padding=25, spacing=12, size_hint=(0.92, 0.94), pos_hint={"center_x": 0.5, "center_y": 0.5})
+    root.add_widget(lay)
+    s.add_widget(root)
+    return s, lay
 
-def make_crowd_sound():
-    path = os.path.join(BASE_DIR, "crowd_soft2.wav")
-    if os.path.exists(path) and os.path.getsize(path) > 1000:
-        return path
-    random.seed(11)
-    sample_rate = 44100
-    seconds = 5.0
-    total = int(sample_rate * seconds)
-    left = [0.0] * total
-    right = [0.0] * total
-    low_l = 0.0
-    low_r = 0.0
-    for i in range(total):
-        t = i / sample_rate
-        envelope = min(1.0, t / 0.8) * min(1.0, (seconds - t) / 1.4)
-        swell = 0.8 + 0.2 * math.sin(2 * math.pi * 0.35 * t)
-        noise_l = random.uniform(-1, 1)
-        noise_r = random.uniform(-1, 1)
-        low_l = low_l * 0.92 + noise_l * 0.08 
-        low_r = low_r * 0.92 + noise_r * 0.08
-        left[i] += (low_l * 0.22 + noise_l * 0.03) * envelope * swell
-        right[i] += (low_r * 0.22 + noise_r * 0.03) * envelope * swell
-    for _ in range(60):
-        start = random.randint(0, total - 9000)
-        strength = random.uniform(0.08, 0.2)
-        pan = random.uniform(0.25, 0.95)
-        length = random.randint(1800, 3600)
-        previous = 0.0
-        for j in range(length):
-            decay = math.exp(-j / 520)
-            noise = random.uniform(-1, 1)
-            clap = (noise - previous * 0.7) * strength * decay
-            previous = noise
-            left[start + j] += clap * pan
-            right[start + j] += clap * (1.2 - pan)
-    for start_time, frequency in [(0.1, 523), (0.4, 659), (0.7, 784)]:
-        start = int(start_time * sample_rate)
-        length = int(0.55 * sample_rate)
-        for j in range(length):
-            t = j / sample_rate
-            envelope = math.sin(math.pi * j / length)
-            whistle = 0.035 * envelope * math.sin(2 * math.pi * (frequency + 120 * math.sin(2 * math.pi * 10 * t)) * t)
-            left[start + j] += whistle
-            right[start + j] += whistle
-    peak = max(max(abs(s) for s in left), max(abs(s) for s in right)) or 1
-    try:
-        with wave.open(path, "w") as f:
-            f.setnchannels(2)
-            f.setsampwidth(2)
-            f.setframerate(sample_rate)
-            frames = bytearray()
-            for l_value, r_value in zip(left, right):
-                frames += struct.pack("<hh", int(26000 * l_value / peak), int(26000 * r_value / peak))
-            f.writeframes(bytes(frames))
-        return path
-    except Exception:
-        return None
+def btn(text, color=(0.1, 0.5, 0.9, 0.92), size=30):
+    return Button(text=text, font_size=size, bold=True, background_color=color, background_normal="")
 
-def make_lose_sound(notes=None, filename="lose_clear.wav"):
-    path = os.path.join(BASE_DIR, filename)
-    if os.path.exists(path) and os.path.getsize(path) > 1000:
-        return path
-    sample_rate = 44100
-    notes = notes or [(392.00, 0.35), (369.99, 0.35), (349.23, 0.35), (311.13, 0.80)]
-    try:
-        with wave.open(path, "w") as f:
-            f.setnchannels(1)
-            f.setsampwidth(2)
-            f.setframerate(sample_rate)
-            frames = bytearray()
-            for frequency, duration in notes:
-                count = int(sample_rate * duration)
-                for i in range(count):
-                    t = i / sample_rate
-                    envelope = min(1.0, i / 2000) * min(1.0, (count - i) / 6000)
-                    value = math.sin(2 * math.pi * frequency * t)
-                    value += 0.4 * math.sin(2 * math.pi * frequency * 2 * t)
-                    value += 0.15 * math.sin(2 * math.pi * frequency * 3 * t)
-                    frames += struct.pack("<h", int(22000 * envelope * value / 1.55))
-            f.writeframes(bytes(frames))
-        return path
-    except Exception:
-        return None
-        
-class NumberGame(App):
+def lbl(text, size=30, color=(1, 1, 1, 1)):
+    return Label(text=text, font_size=size, bold=True, color=color, halign="center", valign="middle")
+
+class Game(App):
     def build(self):
+        melody = [(523,.35),(659,.35),(784,.35),(659,.35),(880,.5),(784,.5),(659,.35),(587,.35),(523,.7),(587,.35),(659,.35),(784,.35),(1047,.6),(784,.4),(659,.4),(587,.8),
+                  (523,.35),(659,.35),(784,.35),(659,.35),(880,.5),(784,.5),(1047,.5),(880,.5),(784,.35),(659,.35),(587,.35),(659,.35),(523,1.0),(0,.4)]
+        self.music = make_wav("music.wav", melody, 0.22)
+        self.click = make_wav("click.wav", [(900,.06)], 0.3)
+        self.win_snd = make_wav("win.wav", [(523,.18),(659,.18),(784,.18),(1047,.55),(784,.15),(1047,.8)], 0.4)
+        self.lose_snd = make_wav("lose.wav", [(392,.3),(330,.3),(262,.7)], 0.35)
+        if self.music:
+            self.music.loop = True; self.music.play()
+        self.best = self.load_best()
         self.manager = ScreenManager()
-        self.max_num = 10
-        self.max_attempts = 5
-        self.attempts_left = 5
-        self.secret = random.randint(1, 10)
-        self.current_sound = None
-        self.win_logo = find_file(["win_logo.jpeg", "win_logo.jpg", "win_logo.png"])
-        self.lose_logo = find_file(["lose_logo.jpeg", "lose_logo.jpg", "lose_logo.png"])
-        self.win_file = make_crowd_sound()
-        self.lose_file = make_lose_sound()
-        self.start_file = make_lose_sound([(523.25, 0.18), (659.25, 0.18), (783.99, 0.18), (1046.50, 0.40)], "start_music.wav")
-        self.manager.add_widget(self.make_menu())
-        self.manager.add_widget(self.make_game())
-        self.play(self.start_file)
+        menu, ml = bg_screen("menu")
+        ml.add_widget(lbl("GUESS THE NUMBER", 42, (1, .9, .2, 1)))
+        self.best_lbl = lbl(f"BEST SCORE: {self.best}", 28)
+        ml.add_widget(self.best_lbl)
+        for text, mx, att, col in [("EASY  1-10",10,5,(.1,.7,.3,.95)),("MEDIUM  1-50",50,7,(.95,.6,.1,.95)),("HARD  1-100",100,10,(.85,.2,.2,.95))]:
+            b = btn(text, col); b.bind(on_press=lambda x, m=mx, a=att: self.start(m, a)); ml.add_widget(b)
+        e = btn("EXIT", (.3,.3,.3,.95)); e.bind(on_press=lambda x: self.stop()); ml.add_widget(e)
+        self.manager.add_widget(menu)
+        game, gl = bg_screen("game")
+        self.hint = lbl("", 30); gl.add_widget(self.hint)
+        self.display = lbl("", 54, (1,.95,.3,1)); gl.add_widget(self.display)
+        self.msg = lbl("", 30); gl.add_widget(self.msg)
+        self.att_lbl = lbl("", 26); gl.add_widget(self.att_lbl)
+        for row in ["123","456","789","C0<"]:
+            r = BoxLayout(spacing=8)
+            for ch in row:
+                b = btn(ch, (.15,.35,.75,.92), 32)
+                b.bind(on_press=lambda x, c=ch: self.key(c)); r.add_widget(b)
+            gl.add_widget(r)
+        enter = btn("ENTER", (.1,.7,.3,.95), 34); enter.bind(on_press=lambda x: self.check()); gl.add_widget(enter)
+        back = btn("BACK TO MENU", (.3,.3,.3,.92), 24); back.bind(on_press=lambda x: self.to_menu()); gl.add_widget(back)
+        self.manager.add_widget(game)
+        end, el = bg_screen("end")
+        self.end_title = lbl("", 44, (1,.9,.2,1)); el.add_widget(self.end_title)
+        p = os.path.join(BASE_DIR, "lose_logo.jpeg")
+        self.end_img = Image(source=p if os.path.exists(p) else "", allow_stretch=True, keep_ratio=True)
+        el.add_widget(self.end_img)
+        self.end_msg = lbl("", 30); el.add_widget(self.end_msg)
+        again = btn("PLAY AGAIN", (.1,.7,.3,.95)); again.bind(on_press=lambda x: self.start(self.max_num, self.max_att)); el.add_widget(again)
+        menu_b = btn("BACK TO MENU", (.15,.35,.75,.95)); menu_b.bind(on_press=lambda x: self.to_menu()); el.add_widget(menu_b)
+        self.manager.add_widget(end)
         return self.manager
-
-    def play(self, filename):
-        if not filename:
-            return
-        if not os.path.isabs(filename):
-            filename = os.path.join(BASE_DIR, filename)
-        if os.path.exists(filename):
-            sound = SoundLoader.load(filename)
-            if sound:
-                self.current_sound = sound
-                sound.volume = 1
-                sound.play()
-
-    def show_logo(self, path):
-        if path:
-            self.result_image.source = path
-            self.result_image.reload()
-            self.result_image.height = "220dp"
-            self.result_image.opacity = 1
-
-    def hide_logo(self):
-        self.result_image.height = "1dp"
-        self.result_image.opacity = 0
-
-    def start_level(self, max_num, max_attempts):
-        self.play("wrong.wav")
-        self.max_num = max_num
-        self.max_attempts = max_attempts
-        self.attempts_left = max_attempts
-        self.secret = random.randint(1, max_num)
-        self.title_label.text = f"Guess a number from 1 to {max_num}"
-        self.info_label.text = f"Attempts left: {self.attempts_left}"
-        self.guess_input.text = ""
-        self.guess_input.disabled = False
-        self.check_b.disabled = False
-        self.hide_logo()
+    def best_path(self):
+        return os.path.join(self.user_data_dir, "best.txt")
+    def load_best(self):
+        try:
+            with open(self.best_path()) as f: return int(f.read())
+        except Exception: return 0
+    def save_best(self, score):
+        if score > self.best:
+            self.best = score
+            try:
+                with open(self.best_path(), "w") as f: f.write(str(score))
+            except Exception: pass
+        self.best_lbl.text = f"BEST SCORE: {self.best}"
+    def play_click(self):
+        if self.click: self.click.stop(); self.click.play()
+    def start(self, max_num, max_att):
+        self.play_click()
+        if self.music: self.music.stop()
+        self.max_num = max_num; self.max_att = max_att
+        self.number = random.randint(1, max_num); self.attempts = max_att; self.entry = ""
+        self.hint.text = f"Guess a number from 1 to {max_num}"
+        self.display.text = "?"; self.msg.text = ""
+        self.att_lbl.text = f"Attempts left: {self.attempts}"
         self.manager.current = "game"
-
-    def make_menu(self):
-        screen = Screen(name="menu")
-        layout = BoxLayout(orientation="vertical", padding=25, spacing=15)
-        play_b = btn("PLAY", "28sp", (0.15, 0.75, 0.35, 1), "70dp")
-        play_b.bind(on_press=lambda x: self.start_level(10, 5))
-        easy_b = btn("EASY 1-10", "24sp", (0.15, 0.75, 0.35, 1), "55dp")
-        easy_b.bind(on_press=lambda x: self.start_level(10, 5))
-        med_b = btn("MEDIUM 1-50", "24sp", (0.95, 0.65, 0.1, 1), "55dp")
-        med_b.bind(on_press=lambda x: self.start_level(50, 7))
-        hard_b = btn("HARD 1-100", "24sp", (0.85, 0.25, 0.25, 1), "55dp")
-        hard_b.bind(on_press=lambda x: self.start_level(100, 10))
-        test_b = btn("TEST CROWD", "22sp", (0.2, 0.5, 0.9, 1), "55dp")
-        test_b.bind(on_press=lambda x: self.play(self.win_file))
-        test_lose_b = btn("TEST LOSE", "22sp", (0.55, 0.3, 0.75, 1), "55dp")
-        test_lose_b.bind(on_press=lambda x: self.play(self.lose_file))
-        exit_b = btn("EXIT", "24sp", (0.85, 0.25, 0.25, 1), "60dp")
-        exit_b.bind(on_press=lambda x: self.stop())
-        logo = find_file(["logo.jpeg", "logo.jpg", "logo.png"])
-        if logo:
-            layout.add_widget(Image(source=logo, size_hint=(1, None), height="300dp", allow_stretch=True, keep_ratio=True))
-        layout.add_widget(play_b)
-        layout.add_widget(easy_b)
-        layout.add_widget(med_b)
-        layout.add_widget(hard_b)
-        layout.add_widget(test_b)
-        layout.add_widget(test_lose_b)
-        layout.add_widget(exit_b)
-        screen.add_widget(layout)
-        return screen
-
-    def make_game(self):
-        screen = Screen(name="game")
-        layout = BoxLayout(orientation="vertical", padding=25, spacing=15)
-        self.result_image = Image(size_hint=(1, None), height="1dp", opacity=0, allow_stretch=True, keep_ratio=True)
-        self.title_label = Label(text="Guess a number", font_size="28sp", size_hint=(1, None), height="45dp")
-        self.info_label = Label(text="", font_size="22sp", size_hint=(1, None), height="40dp")
-        self.guess_input = TextInput(hint_text="Write your guess", multiline=False, input_filter="int", font_size="28sp", size_hint=(1, None), height="70dp")
-        self.check_b = btn("CHECK", "26sp", (0.15, 0.75, 0.35, 1), "65dp")
-        self.check_b.bind(on_press=lambda x: self.check_guess())
-        again_b = btn("PLAY AGAIN", "22sp", (0.95, 0.65, 0.1, 1), "55dp")
-        again_b.bind(on_press=lambda x: self.start_level(self.max_num, self.max_attempts))
-        back_b = btn("BACK TO MENU", "22sp", (0.3, 0.3, 0.3, 1), "55dp")
-        back_b.bind(on_press=lambda x: setattr(self.manager, "current", "menu"))
-        layout.add_widget(Label(text=""))
-        layout.add_widget(self.result_image)
-        layout.add_widget(self.title_label)
-        layout.add_widget(self.info_label)
-        layout.add_widget(self.guess_input)
-        layout.add_widget(self.check_b)
-        layout.add_widget(again_b)
-        layout.add_widget(back_b)
-        layout.add_widget(Label(text=""))
-        screen.add_widget(layout)
-        return screen
-
-    def check_guess(self):
-        text = self.guess_input.text.strip()
-        if not text:
-            self.info_label.text = "Write a number first"
-            return
-        guess = int(text)
-        if guess < 1 or guess > self.max_num:
-            self.info_label.text = f"Write a number from 1 to {self.max_num}"
-            return
-        self.attempts_left -= 1
-        if guess == self.secret:
-            self.play(self.win_file)
-            self.show_logo(self.win_logo)
-            self.info_label.text = "Correct! You win!"
-            self.guess_input.disabled = True
-            self.check_b.disabled = True
-        elif self.attempts_left <= 0:
-            self.play(self.lose_file)
-            self.show_logo(self.lose_logo)
-            self.info_label.text = f"Game over! The number was {self.secret}"
-            self.guess_input.disabled = True
-            self.check_b.disabled = True
-        elif guess < self.secret:
-            self.play("wrong.wav")
-            self.info_label.text = f"Too low! Attempts left: {self.attempts_left}"
-        else:
-            self.play("wrong.wav")
-            self.info_label.text = f"Too high! Attempts left: {self.attempts_left}"
-        self.guess_input.text = ""
+    def to_menu(self):
+        self.play_click(); self.manager.current = "menu"
+        if self.music: self.music.stop(); self.music.play()
+    def key(self, ch):
+        self.play_click()
+        if ch == "C": self.entry = ""
+        elif ch == "<": self.entry = self.entry[:-1]
+        elif len(self.entry) < 3: self.entry += ch
+        self.display.text = self.entry or "?"
+    def check(self):
+        self.play_click()
+        if not self.entry:
+            self.msg.text = "Enter a number first"; return
+        guess = int(self.entry); self.entry = ""; self.display.text = "?"
+        if guess == self.number:
+            score = self.attempts * 10 + self.max_num
+            self.save_best(score)
+            if self.win_snd: self.win_snd.play()
+            self.end_title.text = "YOU WIN!"
+            self.end_img.opacity = 0
+            self.end_msg.text = f"The number was {self.number}\nScore: {score}\nBest: {self.best}"
+            self.manager.current = "end"; return
+        self.attempts -= 1
+        self.att_lbl.text = f"Attempts left: {self.attempts}"
+        if self.attempts <= 0:
+            if self.lose_snd: self.lose_snd.play()
+            self.end_title.text = "YOU LOSE"
+            self.end_img.opacity = 1
+            self.end_msg.text = f"The number was {self.number}\nBest: {self.best}"
+            self.manager.current = "end"; return
+        self.msg.text = "Too high!" if guess > self.number else "Too low!"
+        self.msg.color = (1,.55,.1,1) if guess > self.number else (.3,.8,1,1)
 
 if __name__ == "__main__":
-    NumberGame().run()
+    Game().run()
