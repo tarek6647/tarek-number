@@ -144,7 +144,7 @@ class Game(Screen):
         if not self.inp.text: return
         n=int(self.inp.text); self.inp.text=''; self.tries+=1
         if n==self.secret:
-            stop('music.wav'); play('win.wav',[523,659,784,1047,1319,1568])
+            stop('music.wav'); play('win2.wav',[523,659,784,1047,784,1319])
             r=self.manager.get_screen('result'); r.setup(True,self.secret,self.score,self.maxn); self.manager.current='result'; return
         self.score=max(0,self.score-10)
         if self.score==0 or self.tries>={10:3,50:5,100:7}[self.maxn]:
