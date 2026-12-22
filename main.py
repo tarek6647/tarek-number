@@ -15,20 +15,33 @@ from kivy.core.audio import SoundLoader
 from kivy.graphics import Color, Rectangle
 
 Window.softinput_mode='below_target'
+SOUNDS={}; MUSIC_ON=True
 def make_wav(p,notes,dur=9000):
     if os.path.exists(p): return p
     w=wave.open(p,'w'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
     for n in notes:
         for i in range(dur):
-            v=int(10000*math.sin(2*math.pi*n*i/44100)*(1-i/dur))
+            v=int(18000*math.sin(2*math.pi*n*i/44100)*(1-i/dur))
             w.writeframes(struct.pack('<h',v))
     w.close(); return p
 def play(p,notes,loop=False,dur=9000):
     try:
-        s=SoundLoader.load(make_wav(p,notes,dur))
-        if s: s.loop=loop; s.play(); return s
+        if p not in SOUNDS:
+            SOUNDS[p]=SoundLoader.load(make_wav(p,notes,dur))
+        s=SOUNDS[p]
+        if s:
+            s.loop=loop; s.volume=1; s.seek(0); s.play(); return s
     except: pass
-def click(*a): play('click2.wav',[1400,900],dur=2500)
+def stop(p):
+    try:
+        if p in SOUNDS and SOUNDS[p]: SOUNDS[p].stop()
+    except: pass
+def click(*a): play('click3.wav',[1100,1500],dur=6000)
+def game_music():
+    if MUSIC_ON:
+        play('music.wav',[523,659,784,1047,784,659,587,784],loop=True)
+    else:
+        stop('music.wav')
 
 def btn(text,color):
     b=Button(text=text,background_normal='',background_color=color,bold=True,font_size='24sp',color=(1,1,1,1))
@@ -73,26 +86,50 @@ def bg_layout(src='background.jpeg',shade=True):
 
 class Splash(Screen):
     def on_enter(self):
-        self.clear_widgets(); self.add_widget(bg_layout('logo_full.jpeg',shade=False))
-        Clock.schedule_once(lambda dt:setattr(self.manager,'current','menu'),3)
+        self.clear_widgets(); self.add_widget(bg_layout('received_1732123761846231.jpeg',shade=False))
+        play('intro2.wav',[523,659,784,1047,1319,1047,784,880,1047,1175,1319,1568,1319,1047,880,784,659,784,1047,1319],dur=14000)
+        Clock.schedule_once(lambda dt:setattr(self.manager,'current','menu'),6)
+    def on_leave(self):
+        stop('intro2.wav')
 
 class Menu(Screen):
     def on_enter(self):
+        stop('music.wav')
         self.clear_widgets(); f=bg_layout()
         f.add_widget(Label(text='GUESS THE NUMBER',font_size='32sp',bold=True,color=(1,0.85,0,1),size_hint=(1,0.08),pos_hint={'center_x':0.5,'center_y':0.93}))
-        f.add_widget(TarekImg(size_hint=(0.55,0.11),pos_hint={'center_x':0.5,'center_y':0.80}))
-        box=BoxLayout(orientation='vertical',spacing=14,padding=35,size_hint=(1,0.52),pos_hint={'center_x':0.5,'y':0.02})
+        f.add_widget(TarekImg(size_hint=(0.55,0.11),pos_hint={'center_x':0.5,'center_y':0.82}))
+        box=BoxLayout(orientation='vertical',spacing=12,padding=35,size_hint=(1,0.62),pos_hint={'center_x':0.5,'y':0.02})
         box.add_widget(Label(text=f'BEST SCORE: {best_score()}',font_size='24sp',bold=True))
         for t,m,c in [('EASY  1-10',10,(0,0.75,0.25,1)),('MEDIUM  1-50',50,(1,0.55,0,1)),('HARD  1-100',100,(0.9,0.1,0.1,1))]:
             b=btn(t,c); b.bind(on_press=lambda x,m=m:self.start(m)); box.add_widget(b)
+        s=btn('SETTINGS',(0.5,0,0.8,1)); s.bind(on_press=lambda x:setattr(self.manager,'current','settings')); box.add_widget(s)
         e=btn('EXIT',(0.3,0.3,0.3,1)); e.bind(on_press=lambda x:App.get_running_app().stop()); box.add_widget(e)
         f.add_widget(box); self.add_widget(f)
     def start(self,m):
         g=self.manager.get_screen('game'); g.setup(m); self.manager.current='game'
 
+class Settings(Screen):
+    def on_enter(self):
+        self.clear_widgets(); f=bg_layout()
+        f.add_widget(Label(text='SETTINGS',font_size='38sp',bold=True,color=(1,0.85,0,1),size_hint=(1,0.1),pos_hint={'center_x':0.5,'center_y':0.88}))
+        f.add_widget(TarekImg(size_hint=(0.55,0.11),pos_hint={'center_x':0.5,'center_y':0.76}))
+        box=BoxLayout(orientation='vertical',spacing=16,padding=35,size_hint=(1,0.42),pos_hint={'center_x':0.5,'y':0.08})
+        self.music_btn=btn('',(0,0.75,0.25,1)); self.music_btn.bind(on_press=self.toggle); box.add_widget(self.music_btn)
+        b=btn('BACK',(0.1,0.35,1,1)); b.bind(on_press=lambda x:setattr(self.manager,'current','menu')); box.add_widget(b)
+        f.add_widget(box); self.add_widget(f); self.refresh()
+    def refresh(self):
+        self.music_btn.text='MUSIC: ON' if MUSIC_ON else 'MUSIC: OFF'
+        self.music_btn.background_color=(0,0.75,0.25,1) if MUSIC_ON else (0.9,0.1,0.1,1)
+    def toggle(self,*a):
+        global MUSIC_ON
+        MUSIC_ON=not MUSIC_ON
+        if not MUSIC_ON: stop('music.wav')
+        self.refresh()
+
 class Game(Screen):
     def setup(self,m):
         self.maxn=m; self.secret=random.randint(1,m); self.tries=0; self.score=100
+        game_music()
         self.clear_widgets(); f=bg_layout()
         f.add_widget(TarekImg(size_hint=(0.5,0.10),pos_hint={'center_x':0.5,'center_y':0.90}))
         self.msg=Label(text=f'Guess 1 - {m}',font_size='30sp',bold=True,size_hint=(1,0.08),pos_hint={'center_x':0.5,'center_y':0.78})
@@ -107,11 +144,11 @@ class Game(Screen):
         if not self.inp.text: return
         n=int(self.inp.text); self.inp.text=''; self.tries+=1
         if n==self.secret:
-            play('win.wav',[523,659,784,1047,1319,1568])
+            stop('music.wav'); play('win.wav',[523,659,784,1047,1319,1568])
             r=self.manager.get_screen('result'); r.setup(True,self.secret,self.score,self.maxn); self.manager.current='result'; return
         self.score=max(0,self.score-10)
         if self.score==0:
-            play('lose.wav',[392,330,262,196])
+            stop('music.wav'); play('lose.wav',[392,330,262,196])
             r=self.manager.get_screen('result'); r.setup(False,self.secret,self.score,self.maxn); self.manager.current='result'; return
         self.msg.text='Too Low - Go Higher' if n<self.secret else 'Too High - Go Lower'
         self.info.text=f'Tries: {self.tries}   Score: {self.score}'
@@ -133,8 +170,7 @@ class Result(Screen):
 
 class TarekApp(App):
     def build(self):
-        play('music.wav',[523,659,784,1047,784,659,587,784],loop=True)
         sm=ScreenManager()
-        for s in [Splash(name='splash'),Menu(name='menu'),Game(name='game'),Result(name='result')]: sm.add_widget(s)
+        for s in [Splash(name='splash'),Menu(name='menu'),Settings(name='settings'),Game(name='game'),Result(name='result')]: sm.add_widget(s)
         return sm
 if __name__=='__main__': TarekApp().run()
