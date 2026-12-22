@@ -15,22 +15,25 @@ from kivy.core.audio import SoundLoader
 from kivy.graphics import Color, Rectangle
 
 Window.softinput_mode='below_target'
-def make_wav(p,notes):
+def make_wav(p,notes,dur=9000):
     if os.path.exists(p): return p
     w=wave.open(p,'w'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
     for n in notes:
-        for i in range(9000):
-            v=int(10000*math.sin(2*math.pi*n*i/44100)*(1-i/9000))
+        for i in range(dur):
+            v=int(10000*math.sin(2*math.pi*n*i/44100)*(1-i/dur))
             w.writeframes(struct.pack('<h',v))
     w.close(); return p
-def play(p,notes,loop=False):
+def play(p,notes,loop=False,dur=9000):
     try:
-        s=SoundLoader.load(make_wav(p,notes))
+        s=SoundLoader.load(make_wav(p,notes,dur))
         if s: s.loop=loop; s.play(); return s
     except: pass
+def click(*a): play('click2.wav',[1400,900],dur=2500)
 
 def btn(text,color):
-    return Button(text=text,background_normal='',background_color=color,bold=True,font_size='24sp',color=(1,1,1,1))
+    b=Button(text=text,background_normal='',background_color=color,bold=True,font_size='24sp',color=(1,1,1,1))
+    b.bind(on_press=click)
+    return b
 
 def best_score(new=None):
     b=0
@@ -55,7 +58,7 @@ class TarekImg(Widget):
         tex=None
         if os.path.exists('bg.png.jpeg'):
             t=CoreImage('bg.png.jpeg').texture
-            tex=t.get_region(int(t.width*0.36),int(t.height*0.66),int(t.width*0.28),int(t.height*0.16))
+            tex=t.get_region(int(t.width*0.37),int(t.height*0.65),int(t.width*0.26),int(t.height*0.14))
         with self.canvas:
             Color(1,1,1,1); self.r=Rectangle(pos=self.pos,size=self.size,texture=tex)
         self.bind(pos=self.upd,size=self.upd)
@@ -70,14 +73,14 @@ def bg_layout(src='background.jpeg',shade=True):
 
 class Splash(Screen):
     def on_enter(self):
-        self.clear_widgets(); self.add_widget(bg_layout('bg.png.jpeg',shade=False))
+        self.clear_widgets(); self.add_widget(bg_layout('logo_full.jpeg',shade=False))
         Clock.schedule_once(lambda dt:setattr(self.manager,'current','menu'),3)
 
 class Menu(Screen):
     def on_enter(self):
         self.clear_widgets(); f=bg_layout()
         f.add_widget(Label(text='GUESS THE NUMBER',font_size='32sp',bold=True,color=(1,0.85,0,1),size_hint=(1,0.08),pos_hint={'center_x':0.5,'center_y':0.93}))
-        f.add_widget(TarekImg(size_hint=(0.85,0.14),pos_hint={'center_x':0.5,'center_y':0.80}))
+        f.add_widget(TarekImg(size_hint=(0.55,0.11),pos_hint={'center_x':0.5,'center_y':0.80}))
         box=BoxLayout(orientation='vertical',spacing=14,padding=35,size_hint=(1,0.52),pos_hint={'center_x':0.5,'y':0.02})
         box.add_widget(Label(text=f'BEST SCORE: {best_score()}',font_size='24sp',bold=True))
         for t,m,c in [('EASY  1-10',10,(0,0.75,0.25,1)),('MEDIUM  1-50',50,(1,0.55,0,1)),('HARD  1-100',100,(0.9,0.1,0.1,1))]:
@@ -91,7 +94,7 @@ class Game(Screen):
     def setup(self,m):
         self.maxn=m; self.secret=random.randint(1,m); self.tries=0; self.score=100
         self.clear_widgets(); f=bg_layout()
-        f.add_widget(TarekImg(size_hint=(0.8,0.13),pos_hint={'center_x':0.5,'center_y':0.90}))
+        f.add_widget(TarekImg(size_hint=(0.5,0.10),pos_hint={'center_x':0.5,'center_y':0.90}))
         self.msg=Label(text=f'Guess 1 - {m}',font_size='30sp',bold=True,size_hint=(1,0.08),pos_hint={'center_x':0.5,'center_y':0.78})
         self.info=Label(text='Score: 100',font_size='22sp',bold=True,size_hint=(1,0.06),pos_hint={'center_x':0.5,'center_y':0.71})
         self.inp=TextInput(hint_text='Number',input_filter='int',multiline=False,font_size='30sp',halign='center',size_hint=(0.86,0.09),pos_hint={'center_x':0.5,'center_y':0.62})
@@ -110,7 +113,6 @@ class Game(Screen):
         if self.score==0:
             play('lose.wav',[392,330,262,196])
             r=self.manager.get_screen('result'); r.setup(False,self.secret,self.score,self.maxn); self.manager.current='result'; return
-        play('click.wav',[880])
         self.msg.text='Too Low - Go Higher' if n<self.secret else 'Too High - Go Lower'
         self.info.text=f'Tries: {self.tries}   Score: {self.score}'
 
