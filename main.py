@@ -1,18 +1,20 @@
 import os, random, math, wave, struct
 from kivy.app import App
+from kivy.core.window import Window
+from kivy.core.image import Image as CoreImage
 from kivy.uix.screenmanager import ScreenManager, Screen
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.floatlayout import FloatLayout
+from kivy.uix.widget import Widget
 from kivy.uix.label import Label
 from kivy.uix.button import Button
 from kivy.uix.image import Image
 from kivy.uix.textinput import TextInput
 from kivy.clock import Clock
 from kivy.core.audio import SoundLoader
-from kivy.graphics import Color, RoundedRectangle
-from kivy.animation import Animation
+from kivy.graphics import Color, Rectangle
 
-BG='bg.png.jpeg'
+Window.softinput_mode='below_target'
 def make_music():
     p='music.wav'
     if os.path.exists(p): return p
@@ -24,43 +26,60 @@ def make_music():
             w.writeframes(struct.pack('<h',v))
     w.close(); return p
 
-class RButton(Button):
-    def __init__(self,color,**k):
-        super().__init__(**k); self.background_normal=''; self.background_color=(0,0,0,0)
-        self.bold=True; self.font_size='24sp'; self.col=color
-        with self.canvas.before:
-            Color(*color); self.rect=RoundedRectangle(pos=self.pos,size=self.size,radius=[35])
-            Color(1,1,1,0.25); self.shine=RoundedRectangle(pos=self.pos,size=self.size,radius=[35])
-        self.bind(pos=self.upd,size=self.upd)
-    def upd(self,*a):
-        self.rect.pos=self.pos; self.rect.size=self.size
-        self.shine.pos=(self.x+10,self.top-self.height*0.45); self.shine.size=(self.width-20,self.height*0.35)
+def btn(text,color):
+    return Button(text=text,background_normal='',background_color=color,bold=True,font_size='24sp',color=(1,1,1,1))
 
-def bg_layout():
+def best_score(new=None):
+    b=0
+    if os.path.exists('best.txt'):
+        try: b=int(open('best.txt').read())
+        except: pass
+    if new is not None and new>b:
+        b=new; open('best.txt','w').write(str(b))
+    return b
+
+class Shade(Widget):
+    def __init__(self,alpha=0.35,**k):
+        super().__init__(**k)
+        with self.canvas:
+            Color(0.05,0,0.25,alpha); self.r=Rectangle(pos=self.pos,size=self.size)
+        self.bind(pos=self.upd,size=self.upd)
+    def upd(self,*a): self.r.pos=self.pos; self.r.size=self.size
+
+class TarekImg(Widget):
+    def __init__(self,**k):
+        super().__init__(**k)
+        tex=None
+        if os.path.exists('bg.png.jpeg'):
+            t=CoreImage('bg.png.jpeg').texture
+            tex=t.get_region(int(t.width*0.30),int(t.height*0.56),int(t.width*0.40),int(t.height*0.26))
+        with self.canvas:
+            Color(1,1,1,1); self.r=Rectangle(pos=self.pos,size=self.size,texture=tex)
+        self.bind(pos=self.upd,size=self.upd)
+    def upd(self,*a): self.r.pos=self.pos; self.r.size=self.size
+
+def bg_layout(src='background.jpeg',shade=True):
     f=FloatLayout()
-    if os.path.exists(BG):
-        f.add_widget(Image(source=BG,allow_stretch=True,keep_ratio=False,size_hint=(1,1)))
+    if os.path.exists(src):
+        f.add_widget(Image(source=src,allow_stretch=True,keep_ratio=False,size_hint=(1,1)))
+    if shade: f.add_widget(Shade(size_hint=(1,1)))
     return f
 
 class Splash(Screen):
     def on_enter(self):
-        self.clear_widgets(); f=bg_layout()
-        l=Label(text='Tarek',font_size='70sp',bold=True,color=(1,1,0,1),size_hint=(1,0.3),pos_hint={'center_x':0.5,'center_y':0.72})
-        f.add_widget(l); self.add_widget(f)
-        a=Animation(font_size=90,duration=0.6)+Animation(font_size=70,duration=0.6); a.repeat=True; a.start(l)
+        self.clear_widgets(); self.add_widget(bg_layout('bg.png.jpeg',shade=False))
         Clock.schedule_once(lambda dt:setattr(self.manager,'current','menu'),3)
 
 class Menu(Screen):
     def on_enter(self):
         self.clear_widgets(); f=bg_layout()
-        box=BoxLayout(orientation='vertical',spacing=18,padding=35,size_hint=(1,0.52),pos_hint={'center_x':0.5,'y':0.03})
-        best=0
-        if os.path.exists('best.txt'):
-            try: best=int(open('best.txt').read())
-            except: pass
-        box.add_widget(Label(text=f'BEST SCORE: {best}',font_size='26sp',bold=True))
-        for t,m,c in [('EASY  1-10',10,(0,0.8,0,1)),('MEDIUM  1-50',50,(1,0.55,0,1)),('HARD  1-100',100,(0.9,0,0,1))]:
-            b=RButton(c,text=t); b.bind(on_press=lambda x,m=m:self.start(m)); box.add_widget(b)
+        f.add_widget(Label(text='GUESS THE NUMBER',font_size='32sp',bold=True,color=(1,0.85,0,1),size_hint=(1,0.08),pos_hint={'center_x':0.5,'center_y':0.93}))
+        f.add_widget(TarekImg(size_hint=(0.85,0.17),pos_hint={'center_x':0.5,'center_y':0.79}))
+        box=BoxLayout(orientation='vertical',spacing=14,padding=35,size_hint=(1,0.52),pos_hint={'center_x':0.5,'y':0.02})
+        box.add_widget(Label(text=f'BEST SCORE: {best_score()}',font_size='24sp',bold=True))
+        for t,m,c in [('EASY  1-10',10,(0,0.75,0.25,1)),('MEDIUM  1-50',50,(1,0.55,0,1)),('HARD  1-100',100,(0.9,0.1,0.1,1))]:
+            b=btn(t,c); b.bind(on_press=lambda x,m=m:self.start(m)); box.add_widget(b)
+        e=btn('EXIT',(0.3,0.3,0.3,1)); e.bind(on_press=lambda x:App.get_running_app().stop()); box.add_widget(e)
         f.add_widget(box); self.add_widget(f)
     def start(self,m):
         g=self.manager.get_screen('game'); g.setup(m); self.manager.current='game'
@@ -69,29 +88,39 @@ class Game(Screen):
     def setup(self,m):
         self.maxn=m; self.secret=random.randint(1,m); self.tries=0; self.score=100
         self.clear_widgets(); f=bg_layout()
-        box=BoxLayout(orientation='vertical',spacing=15,padding=35,size_hint=(1,0.62),pos_hint={'center_x':0.5,'y':0.03})
+        box=BoxLayout(orientation='vertical',spacing=14,padding=35,size_hint=(1,0.55),pos_hint={'center_x':0.5,'y':0.02})
         self.msg=Label(text=f'Guess 1 - {m}',font_size='30sp',bold=True)
         self.info=Label(text='Score: 100',font_size='22sp',bold=True)
-        self.inp=TextInput(hint_text='Number',input_filter='int',multiline=False,font_size='30sp',halign='center',size_hint=(1,0.55))
-        b=RButton((0,0.6,1,1),text='CHECK'); b.bind(on_press=self.check)
-        back=RButton((0.5,0,0.8,1),text='BACK'); back.bind(on_press=lambda x:setattr(self.manager,'current','menu'))
+        self.inp=TextInput(hint_text='Number',input_filter='int',multiline=False,font_size='30sp',halign='center',size_hint=(1,0.6))
+        b=btn('CHECK',(0,0.6,1,1)); b.bind(on_press=self.check)
+        back=btn('BACK',(0.5,0,0.8,1)); back.bind(on_press=lambda x:setattr(self.manager,'current','menu'))
         for w in [self.msg,self.info,self.inp,b,back]: box.add_widget(w)
         f.add_widget(box); self.add_widget(f)
     def check(self,*a):
         if not self.inp.text: return
         n=int(self.inp.text); self.inp.text=''; self.tries+=1
         if n==self.secret:
-            self.msg.text=f'WINNER! {self.secret}'
-            best=0
-            if os.path.exists('best.txt'):
-                try: best=int(open('best.txt').read())
-                except: pass
-            if self.score>best: open('best.txt','w').write(str(self.score))
-        elif n<self.secret:
-            self.msg.text='Too Low - Go Higher'; self.score=max(0,self.score-10)
-        else:
-            self.msg.text='Too High - Go Lower'; self.score=max(0,self.score-10)
+            r=self.manager.get_screen('result'); r.setup(True,self.secret,self.score,self.maxn); self.manager.current='result'; return
+        self.score=max(0,self.score-10)
+        if self.score==0:
+            r=self.manager.get_screen('result'); r.setup(False,self.secret,self.score,self.maxn); self.manager.current='result'; return
+        self.msg.text='Too Low - Go Higher' if n<self.secret else 'Too High - Go Lower'
         self.info.text=f'Tries: {self.tries}   Score: {self.score}'
+
+class Result(Screen):
+    def setup(self,win,secret,score,maxn):
+        self.maxn=maxn
+        self.clear_widgets()
+        f=bg_layout('win_logo.jpeg' if win else 'lose_logo.jpeg',shade=False)
+        f.add_widget(Shade(alpha=0.45,size_hint=(1,0.48),pos_hint={'x':0,'y':0}))
+        box=BoxLayout(orientation='vertical',spacing=14,padding=35,size_hint=(1,0.46),pos_hint={'center_x':0.5,'y':0.02})
+        box.add_widget(Label(text='YOU WIN!' if win else 'YOU LOSE',font_size='42sp',bold=True,color=(1,0.9,0,1)))
+        box.add_widget(Label(text=f'The number was {secret}   Score: {score}   Best: {best_score(score)}',font_size='21sp',bold=True))
+        p=btn('PLAY AGAIN',(0,0.75,0.25,1)); p.bind(on_press=self.again); box.add_widget(p)
+        b=btn('BACK TO MENU',(0.1,0.35,1,1)); b.bind(on_press=lambda x:setattr(self.manager,'current','menu')); box.add_widget(b)
+        f.add_widget(box); self.add_widget(f)
+    def again(self,*a):
+        g=self.manager.get_screen('game'); g.setup(self.maxn); self.manager.current='game'
 
 class TarekApp(App):
     def build(self):
@@ -99,6 +128,7 @@ class TarekApp(App):
             s=SoundLoader.load(make_music())
             if s: s.loop=True; s.play()
         except: pass
-        sm=ScreenManager(); sm.add_widget(Splash(name='splash')); sm.add_widget(Menu(name='menu')); sm.add_widget(Game(name='game'))
+        sm=ScreenManager()
+        for s in [Splash(name='splash'),Menu(name='menu'),Game(name='game'),Result(name='result')]: sm.add_widget(s)
         return sm
 if __name__=='__main__': TarekApp().run()
