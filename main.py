@@ -148,7 +148,7 @@ class Game(Screen):
             r=self.manager.get_screen('result'); r.setup(True,self.secret,self.score,self.maxn); self.manager.current='result'; return
         self.score=max(0,self.score-10)
         if self.score==0 or self.tries>={10:3,50:5,100:7}[self.maxn]:
-            stop('music.wav'); play('lose2.wav',[392,330,262,196])
+            stop('music.wav'); play('lose3.wav',[784,659,523,392])
             r=self.manager.get_screen('result'); r.setup(False,self.secret,self.score,self.maxn); self.manager.current='result'; return
         self.msg.text='Too Low - Go Higher' if n<self.secret else 'Too High - Go Lower'
         self.info.text=f'Tries: {self.tries}   Score: {self.score}'
