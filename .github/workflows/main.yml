@@ -3,6 +3,7 @@ on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-22.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -14,10 +15,12 @@ jobs:
           java-version: '17'
       - name: Install tools
         run: |
-          sudo apt update
-          sudo apt install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git zip unzip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
           pip install --upgrade pip
           pip install buildozer==1.5.0 cython==0.29.36
+      - name: Build APK
+        run: |
           buildozer init
           sed -i 's/^title =.*/title = Tarek Number/' buildozer.spec
           sed -i 's/^package.name =.*/package.name = tareknumber/' buildozer.spec
@@ -30,7 +33,7 @@ jobs:
           sed -i -E 's|^#? ?icon.filename =.*|icon.filename = %(source.dir)s/icon.jpeg|' buildozer.spec
           sed -i -E 's|^#? ?presplash.filename =.*|presplash.filename = icon.jpeg|' buildozer.spec
           sed -i -E 's|^#? ?android.archs =.*|android.archs = arm64-v8a|' buildozer.spec
-                    sed -i -E 's|^#? ?android.build_tools_version =.*|android.build_tools_version = 33.0.2|' buildozer.spec
+          sed -i -E 's|^#? ?android.build_tools_version =.*|android.build_tools_version = 33.0.2|' buildozer.spec
           grep -Eq '^android.build_tools_version' buildozer.spec || sed -i '/^android.api =.*/a android.build_tools_version = 33.0.2' buildozer.spec
           yes | buildozer android debug
       - uses: actions/upload-artifact@v4
