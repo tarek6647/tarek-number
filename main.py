@@ -16,15 +16,15 @@ from kivy.graphics import Color, Rectangle
 
 Window.softinput_mode='below_target'
 SOUNDS={}; MUSIC_ON=True
-def make_wav(p,notes,dur=9000):
+def make_wav(p,notes,dur=14000):
     if os.path.exists(p): return p
     w=wave.open(p,'w'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
     for n in notes:
         for i in range(dur):
-            v=int(18000*math.sin(2*math.pi*n*i/44100)*(1-i/dur))
+            v=int(6000*math.sin(2*math.pi*n*i/44100)*(1-i/dur))
             w.writeframes(struct.pack('<h',v))
     w.close(); return p
-def play(p,notes,loop=False,dur=9000):
+def play(p,notes,loop=False,dur=14000):
     try:
         if p not in SOUNDS:
             SOUNDS[p]=SoundLoader.load(make_wav(p,notes,dur))
@@ -86,11 +86,11 @@ def bg_layout(src='background.jpeg',shade=True):
 
 class Splash(Screen):
     def on_enter(self):
-        self.clear_widgets(); self.add_widget(bg_layout('received_1732123761846231.jpeg',shade=False))
-        play('intro2.wav',[523,659,784,1047,1319,1047,784,880,1047,1175,1319,1568,1319,1047,880,784,659,784,1047,1319],dur=14000)
+        self.clear_widgets(); self.add_widget(bg_layout('splash.jpeg',shade=False))
+        play('intro3.wav',[523,659,784,1047,1319,1047,784,880,1047,1175,1319,1568,1319,1047,880,784,659,784,1047,1319],dur=14000)
         Clock.schedule_once(lambda dt:setattr(self.manager,'current','menu'),6)
     def on_leave(self):
-        stop('intro2.wav')
+        stop('intro3.wav')
 
 class Menu(Screen):
     def on_enter(self):
