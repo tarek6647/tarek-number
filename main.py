@@ -135,7 +135,7 @@ class Game(Screen):
         self.msg=Label(text=f'Guess 1 - {m}',font_size='30sp',bold=True,size_hint=(1,0.08),pos_hint={'center_x':0.5,'center_y':0.78})
         self.info=Label(text='Score: 100',font_size='22sp',bold=True,size_hint=(1,0.06),pos_hint={'center_x':0.5,'center_y':0.71})
         self.inp=TextInput(hint_text='Number',input_filter='int',multiline=False,font_size='30sp',halign='center',size_hint=(0.86,0.09),pos_hint={'center_x':0.5,'center_y':0.62})
-        b=btn('CHECK',(0,0.6,1,1)); b.size_hint=(0.86,0.09); b.pos_hint={'center_x':0.5,'center_y':0.51}; b.bind(on_press=self.check)
+        self.inp.bind(text=lambda i,v:play('click'));b=btn('CHECK',(0,0.6,1,1)); b.size_hint=(0.86,0.09); b.pos_hint={'center_x':0.5,'center_y':0.51}; b.bind(on_press=self.check)
         back=btn('BACK',(0.5,0,0.8,1)); back.size_hint=(0.86,0.09); back.pos_hint={'center_x':0.5,'center_y':0.40}
         back.bind(on_press=lambda x:setattr(self.manager,'current','menu'))
         for w in [self.msg,self.info,self.inp,b,back]: f.add_widget(w)
@@ -147,7 +147,7 @@ class Game(Screen):
             stop('music.wav'); play('win.wav',[523,659,784,1047,1319,1568])
             r=self.manager.get_screen('result'); r.setup(True,self.secret,self.score,self.maxn); self.manager.current='result'; return
         self.score=max(0,self.score-10)
-        if self.score==0:
+        if self.score==0 or self.tries>={10:3,50:5,100:7}[self.maxn]:
             stop('music.wav'); play('lose.wav',[392,330,262,196])
             r=self.manager.get_screen('result'); r.setup(False,self.secret,self.score,self.maxn); self.manager.current='result'; return
         self.msg.text='Too Low - Go Higher' if n<self.secret else 'Too High - Go Lower'
