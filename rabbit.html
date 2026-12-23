@@ -29,8 +29,8 @@ const info=document.getElementById('info');
 
 let y=220,vy=0,jumping=false,obs=[],score=0;
 let playing=false,speed=4,frame=0,move=0,audio=null;
-
 let musicOn=true,musicTimer=null,noteIndex=0;
+
 const melody=[523,659,784,659,880,784,659,587,523,659,784,1047,880,784,659,587];
 const bass=[262,262,349,349,392,392,262,262];
 
@@ -42,55 +42,41 @@ const stages=[
 {name:'شارع مزدحم 🚗',sky:'#ffd9b3',ground:'#8d949c',road:'#3f4650',items:['🚗','🚕','🚌','🚙'],obs:['🚧','🛑']}
 ];
 
-function stage(){
-return stages[Math.floor(score/10)%stages.length];
-}
+function stage(){return stages[Math.floor(score/10)%stages.length];}
 
 function initAudio(){
 if(!audio)audio=new(window.AudioContext||window.webkitAudioContext)();
 if(audio.state==='suspended')audio.resume();
 }
 
-function tone(f,d,volume,type){
+function tone(f,d,v,type){
 try{
 initAudio();
-const o=audio.createOscillator();
-const g=audio.createGain();
-o.type=type||'sine';
-o.frequency.value=f;
-g.gain.setValueAtTime(volume,audio.currentTime);
+const o=audio.createOscillator(),g=audio.createGain();
+o.type=type||'sine';o.frequency.value=f;
+g.gain.setValueAtTime(v,audio.currentTime);
 g.gain.exponentialRampToValueAtTime(0.001,audio.currentTime+d);
 o.connect(g);g.connect(audio.destination);
 o.start();o.stop(audio.currentTime+d);
 }catch(e){}
 }
 
-function beep(f,d){
-tone(f,d||0.12,0.12,'sine');
-}
+function beep(f,d){tone(f,d||0.12,0.12,'sine');}
 
 function playMusicNote(){
 if(!playing||!musicOn)return;
 tone(melody[noteIndex%melody.length],0.22,0.055,'triangle');
-if(noteIndex%2===0){
-tone(bass[(noteIndex/2)%bass.length],0.35,0.04,'sine');
-}
+if(noteIndex%2===0)tone(bass[(noteIndex/2)%bass.length],0.35,0.04,'sine');
 noteIndex++;
 }
 
 function startMusic(){
 stopMusic();
-if(musicOn){
-playMusicNote();
-musicTimer=setInterval(playMusicNote,240);
-}
+if(musicOn){playMusicNote();musicTimer=setInterval(playMusicNote,240);}
 }
 
 function stopMusic(){
-if(musicTimer){
-clearInterval(musicTimer);
-musicTimer=null;
-}
+if(musicTimer){clearInterval(musicTimer);musicTimer=null;}
 }
 
 function updateInfo(){
@@ -98,21 +84,74 @@ info.textContent='النقاط: '+score+' | '+stage().name;
 }
 
 function jump(){
-if(playing&&!jumping){
-vy=-13;jumping=true;beep(784,0.12);
-}
+if(playing&&!jumping){vy=-13;jumping=true;beep(784,0.12);}
 }
 
 function start(){
 initAudio();
 y=220;vy=0;jumping=false;obs=[];score=0;
 speed=4;frame=0;move=0;noteIndex=0;playing=true;
-updateInfo();startMusic();
-requestAnimationFrame(loop);
+updateInfo();startMusic();requestAnimationFrame(loop);
+}
+
+function ellipse(cx,cy,rx,ry,color,rot){
+x.fillStyle=color;x.beginPath();
+x.ellipse(cx,cy,rx,ry,rot||0,0,Math.PI*2);x.fill();
+}
+
+function leg(x1,y1,x2,y2,color){
+x.strokeStyle=color;x.lineWidth=7;x.lineCap='round';
+x.beginPath();x.moveTo(x1,y1);x.lineTo(x2,y2);x.stroke();
+}
+
+function drawRabbit(px,py){
+let run=Math.sin(frame/3)*10;
+if(jumping)run=8;
+
+leg(px+18,py+38,px+8+run,py+52,'#9aa0a6');
+leg(px+48,py+38,px+58-run,py+52,'#9aa0a6');
+ellipse(px+8,py+24,10,10,'#ffffff');
+ellipse(px+34,py+30,30,19,'#d7dade');
+ellipse(px+66,py+18,17,16,'#e8eaed');
+ellipse(px+58,py-8,6,20,'#d7dade',-0.35);
+ellipse(px+70,py-10,6,21,'#e8eaed',-0.15);
+ellipse(px+58,py-8,3,14,'#ffb6c9',-0.35);
+ellipse(px+70,py-10,3,15,'#ffb6c9',-0.15);
+ellipse(px+72,py+15,3,3,'#222');
+ellipse(px+82,py+21,4,3,'#ff7fa5');
+leg(px+24,py+42,px+14-run,py+55,'#c9ccd1');
+leg(px+54,py+42,px+64+run,py+55,'#c9ccd1');
+}
+
+function drawFox(px,py){
+let run=Math.sin(frame/3+2)*10;
+
+ellipse(px+2,py+28,20,10,'#d35400',-0.5);
+ellipse(px-8,py+20,9,7,'#fff3e0',-0.5);
+leg(px+22,py+40,px+12+run,py+55,'#a04000');
+leg(px+52,py+40,px+62-run,py+55,'#a04000');
+ellipse(px+38,py+32,31,18,'#e67e22');
+ellipse(px+70,py+20,17,15,'#f39c3c');
+
+x.fillStyle='#e67e22';
+x.beginPath();
+x.moveTo(px+58,py+10);x.lineTo(px+62,py-8);x.lineTo(px+70,py+8);x.fill();
+x.beginPath();
+x.moveTo(px+72,py+8);x.lineTo(px+80,py-8);x.lineTo(px+84,py+10);x.fill();
+
+x.fillStyle='#fff3e0';
+x.beginPath();
+x.moveTo(px+78,py+18);x.lineTo(px+98,py+27);x.lineTo(px+78,py+34);x.fill();
+
+ellipse(px+74,py+17,3,3,'#222');
+ellipse(px+96,py+27,4,3,'#222');
+leg(px+28,py+44,px+18-run,py+57,'#d35400');
+leg(px+58,py+44,px+68+run,py+57,'#d35400');
 }
 
 function drawBackground(){
 const s=stage();
+x.textAlign='left';
 x.fillStyle=s.sky;x.fillRect(0,0,400,220);
 x.fillStyle=s.ground;x.fillRect(0,220,400,80);
 x.fillStyle=s.road;x.fillRect(0,252,400,48);
@@ -135,55 +174,44 @@ beep(392,0.2);
 setTimeout(function(){beep(262,0.3);},180);
 
 drawBackground();
-x.font='48px Arial';
-x.fillText('🦊',35,265);
-x.fillText('🐰',78,265);
+drawFox(5,208);
+drawRabbit(105,208);
 
-x.fillStyle='rgba(255,255,255,0.9)';
-x.fillRect(55,80,290,115);
+x.fillStyle='rgba(255,255,255,0.92)';
+x.fillRect(55,75,290,115);
+x.textAlign='center';
 x.font='bold 27px Arial';x.fillStyle='#d32f2f';
-x.fillText('الثعلب مسك الأرنب!',82,125);
+x.fillText('الثعلب مسك الأرنب!',200,122);
 x.font='22px Arial';x.fillStyle='#245';
-x.fillText('نقاطك: '+score,160,165);
+x.fillText('نقاطك: '+score,200,162);
+x.textAlign='left';
 }
 
 function loop(){
 if(!playing)return;
-
 frame++;move+=speed;
 drawBackground();
 
 vy+=0.7;y+=vy;
 if(y>=220){y=220;vy=0;jumping=false;}
 
-let foxX=Math.min(2,-28+score);
-let foxY=262+Math.sin(frame/4)*4;
-x.font='42px Arial';
-x.fillText('🦊',foxX,foxY);
-
-x.font='48px Arial';
-x.fillText('🐰',45,y+45);
+let foxX=Math.min(-5,-55+score*2);
+let foxY=208+Math.abs(Math.sin(frame/4))*4;
+drawFox(foxX,foxY);
+drawRabbit(55,y-12);
 
 if(frame%90===0){
 const list=stage().obs;
-obs.push({
-x:410,
-type:list[Math.floor(Math.random()*list.length)],
-passed:false
-});
+obs.push({x:410,type:list[Math.floor(Math.random()*list.length)],passed:false});
 }
 
 for(let i=0;i<obs.length;i++){
-let o=obs[i];
-o.x-=speed;
-x.font='38px Arial';
-x.fillText(o.type,o.x,262);
+let o=obs[i];o.x-=speed;
+x.font='38px Arial';x.fillText(o.type,o.x,262);
 
-if(o.x>45&&o.x<90&&y>185){
-gameOver();return;
-}
+if(o.x>75&&o.x<125&&y>185){gameOver();return;}
 
-if(!o.passed&&o.x<40){
+if(!o.passed&&o.x<60){
 o.passed=true;score++;updateInfo();beep(1047,0.08);
 if(score%5===0)speed+=0.5;
 if(score%10===0){
@@ -202,14 +230,12 @@ document.getElementById('startBtn').addEventListener('click',start);
 document.getElementById('musicBtn').addEventListener('click',function(){
 musicOn=!musicOn;
 this.textContent=musicOn?'🔊 الموسيقى':'🔇 الموسيقى';
-if(musicOn&&playing)startMusic();
-else stopMusic();
+if(musicOn&&playing)startMusic();else stopMusic();
 });
 
 c.addEventListener('touchstart',function(e){
 e.preventDefault();jump();
 },{passive:false});
-
 c.addEventListener('mousedown',jump);
 
 document.addEventListener('keydown',function(e){
@@ -217,10 +243,12 @@ if(e.code==='Space'){e.preventDefault();jump();}
 });
 
 drawBackground();
-x.font='42px Arial';x.fillText('🦊',0,262);
-x.font='48px Arial';x.fillText('🐰',45,265);
-x.font='bold 23px Arial';x.fillStyle='#245';
-x.fillText('دوس ابدأ، وبعدين دوس على الشاشة للقفز',18,150);
+drawFox(-5,208);
+drawRabbit(55,208);
+x.textAlign='center';
+x.font='bold 22px Arial';x.fillStyle='#245';
+x.fillText('دوس ابدأ، وبعدين دوس على الشاشة للقفز',200,145);
+x.textAlign='left';
 updateInfo();
 </script>
 </body>
