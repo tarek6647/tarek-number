@@ -22,15 +22,15 @@ jobs:
       - name: Build APK
         run: |
           buildozer init
-          sed -i 's/^title =.*/title = Tarek Number/' buildozer.spec
-          sed -i 's/^package.name =.*/package.name = tareknumber/' buildozer.spec
+          sed -i 's/^title =.*/title = MARO GAMES/' buildozer.spec
+          sed -i 's/^package.name =.*/package.name = marogames/' buildozer.spec
           sed -i 's/^package.domain =.*/package.domain = org.tarek/' buildozer.spec
           sed -i 's/^source.include_exts =.*/source.include_exts = py,png,jpg,jpeg,wav/' buildozer.spec
           sed -i 's/^requirements =.*/requirements = python3,kivy/' buildozer.spec
           sed -i 's/^# android.api =.*/android.api = 31/' buildozer.spec
           sed -i 's/^android.api =.*/android.api = 31/' buildozer.spec
           sed -i -E 's|^#? ?p4a.branch =.*|p4a.branch = v2024.01.21|' buildozer.spec
-          sed -i -E 's|^#? ?icon.filename =.*|icon.filename = %(source.dir)s/icon.jpeg|' buildozer.spec
+          sed -i -E 's|^#? ?icon.filename =.*|icon.filename = %(source.dir)s/icon2.jpeg|' buildozer.spec
           sed -i -E 's|^#? ?presplash.filename =.*|presplash.filename = splash.jpeg|' buildozer.spec
           sed -i -E 's|^#? ?android.archs =.*|android.archs = arm64-v8a|' buildozer.spec
           sed -i -E 's|^#? ?android.build_tools_version =.*|android.build_tools_version = 33.0.2|' buildozer.spec
