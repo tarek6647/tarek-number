@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>قفزة الأرنب</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:8px;font-family:Arial,sans-serif;text-align:center;background:#bfeaff;overflow:hidden}
+h2{margin:6px;color:#245;font-size:26px}
+#info{font-size:19px;font-weight:bold;margin:6px;color:#245}
+#game{display:block;margin:auto;width:96vw;max-width:430px;height:auto;touch-action:none;border-radius:12px;background:#bfeaff}
+button{font-size:20px;padding:11px 22px;border:0;border-radius:28px;background:#ff9800;color:#fff;margin:10px 4px}
+#musicBtn{background:#4caf50}
+</style>
+</head>
+<body>
+
+<h2>🐰 قفزة الأرنب 🦊</h2>
+<div id="info">النقاط: 0 | طريق غابات 🌲</div>
+<canvas id="game" width="400" height="300"></canvas>
+<button id="startBtn">ابدأ اللعب</button>
+<button id="musicBtn">🔊 الموسيقى</button>
+
+<script>
+const c=document.getElementById('game');
+const x=c.getContext('2d');
+const info=document.getElementById('info');
+
+let y=220,vy=0,jumping=false,obs=[],score=0;
+let playing=false,speed=4,frame=0,move=0,audio=null;
+
+let musicOn=true,musicTimer=null,noteIndex=0;
+const melody=[523,659,784,659,880,784,659,587,523,659,784,1047,880,784,659,587];
+const bass=[262,262,349,349,392,392,262,262];
+
+const stages=[
+{name:'طريق غابات 🌲',sky:'#bfeaff',ground:'#58b368',road:'#8b5a2b',items:['🌲','🌳','🌲','🌳'],obs:['🪵','🪨']},
+{name:'طريق رملي 🏜️',sky:'#ffe3a3',ground:'#f2c96d',road:'#e0aa4e',items:['🌵','☀️','🌵','🌴'],obs:['🌵','🪨']},
+{name:'طريق طيني 🌧️',sky:'#b8c7d6',ground:'#7a9a52',road:'#6b4423',items:['🌧️','🌳','🌧️','🌲'],obs:['💧','🪵']},
+{name:'شوارع مدينة 🏙️',sky:'#cfe8ff',ground:'#9aa3ad',road:'#555f6b',items:['🏢','🏠','🏬','🏢'],obs:['🚧','🗑️']},
+{name:'شارع مزدحم 🚗',sky:'#ffd9b3',ground:'#8d949c',road:'#3f4650',items:['🚗','🚕','🚌','🚙'],obs:['🚧','🛑']}
+];
+
+function stage(){
+return stages[Math.floor(score/10)%stages.length];
+}
+
+function initAudio(){
+if(!audio)audio=new(window.AudioContext||window.webkitAudioContext)();
+if(audio.state==='suspended')audio.resume();
+}
+
+function tone(f,d,volume,type){
+try{
+initAudio();
+const o=audio.createOscillator();
+const g=audio.createGain();
+o.type=type||'sine';
+o.frequency.value=f;
+g.gain.setValueAtTime(volume,audio.currentTime);
+g.gain.exponentialRampToValueAtTime(0.001,audio.currentTime+d);
+o.connect(g);g.connect(audio.destination);
+o.start();o.stop(audio.currentTime+d);
+}catch(e){}
+}
+
+function beep(f,d){
+tone(f,d||0.12,0.12,'sine');
+}
+
+function playMusicNote(){
+if(!playing||!musicOn)return;
+tone(melody[noteIndex%melody.length],0.22,0.055,'triangle');
+if(noteIndex%2===0){
+tone(bass[(noteIndex/2)%bass.length],0.35,0.04,'sine');
+}
+noteIndex++;
+}
+
+function startMusic(){
+stopMusic();
+if(musicOn){
+playMusicNote();
+musicTimer=setInterval(playMusicNote,240);
+}
+}
+
+function stopMusic(){
+if(musicTimer){
+clearInterval(musicTimer);
+musicTimer=null;
+}
+}
+
+function updateInfo(){
+info.textContent='النقاط: '+score+' | '+stage().name;
+}
+
+function jump(){
+if(playing&&!jumping){
+vy=-13;jumping=true;beep(784,0.12);
+}
+}
+
+function start(){
+initAudio();
+y=220;vy=0;jumping=false;obs=[];score=0;
+speed=4;frame=0;move=0;noteIndex=0;playing=true;
+updateInfo();startMusic();
+requestAnimationFrame(loop);
+}
+
+function drawBackground(){
+const s=stage();
+x.fillStyle=s.sky;x.fillRect(0,0,400,220);
+x.fillStyle=s.ground;x.fillRect(0,220,400,80);
+x.fillStyle=s.road;x.fillRect(0,252,400,48);
+
+x.strokeStyle='#fff';x.lineWidth=4;
+x.setLineDash([25,20]);x.lineDashOffset=move;
+x.beginPath();x.moveTo(0,276);x.lineTo(400,276);x.stroke();
+x.setLineDash([]);
+
+x.font='42px Arial';
+for(let i=0;i<5;i++){
+let px=((i*110-(move%110)+440)%440)-40;
+x.fillText(s.items[i%s.items.length],px,218);
+}
+}
+
+function gameOver(){
+playing=false;stopMusic();
+beep(392,0.2);
+setTimeout(function(){beep(262,0.3);},180);
+
+drawBackground();
+x.font='48px Arial';
+x.fillText('🦊',35,265);
+x.fillText('🐰',78,265);
+
+x.fillStyle='rgba(255,255,255,0.9)';
+x.fillRect(55,80,290,115);
+x.font='bold 27px Arial';x.fillStyle='#d32f2f';
+x.fillText('الثعلب مسك الأرنب!',82,125);
+x.font='22px Arial';x.fillStyle='#245';
+x.fillText('نقاطك: '+score,160,165);
+}
+
+function loop(){
+if(!playing)return;
+
+frame++;move+=speed;
+drawBackground();
+
+vy+=0.7;y+=vy;
+if(y>=220){y=220;vy=0;jumping=false;}
+
+let foxX=Math.min(2,-28+score);
+let foxY=262+Math.sin(frame/4)*4;
+x.font='42px Arial';
+x.fillText('🦊',foxX,foxY);
+
+x.font='48px Arial';
+x.fillText('🐰',45,y+45);
+
+if(frame%90===0){
+const list=stage().obs;
+obs.push({
+x:410,
+type:list[Math.floor(Math.random()*list.length)],
+passed:false
+});
+}
+
+for(let i=0;i<obs.length;i++){
+let o=obs[i];
+o.x-=speed;
+x.font='38px Arial';
+x.fillText(o.type,o.x,262);
+
+if(o.x>45&&o.x<90&&y>185){
+gameOver();return;
+}
+
+if(!o.passed&&o.x<40){
+o.passed=true;score++;updateInfo();beep(1047,0.08);
+if(score%5===0)speed+=0.5;
+if(score%10===0){
+beep(784,0.15);
+setTimeout(function(){beep(1047,0.2);},150);
+}
+}
+}
+
+obs=obs.filter(function(o){return o.x>-50;});
+requestAnimationFrame(loop);
+}
+
+document.getElementById('startBtn').addEventListener('click',start);
+
+document.getElementById('musicBtn').addEventListener('click',function(){
+musicOn=!musicOn;
+this.textContent=musicOn?'🔊 الموسيقى':'🔇 الموسيقى';
+if(musicOn&&playing)startMusic();
+else stopMusic();
+});
+
+c.addEventListener('touchstart',function(e){
+e.preventDefault();jump();
+},{passive:false});
+
+c.addEventListener('mousedown',jump);
+
+document.addEventListener('keydown',function(e){
+if(e.code==='Space'){e.preventDefault();jump();}
+});
+
+drawBackground();
+x.font='42px Arial';x.fillText('🦊',0,262);
+x.font='48px Arial';x.fillText('🐰',45,265);
+x.font='bold 23px Arial';x.fillStyle='#245';
+x.fillText('دوس ابدأ، وبعدين دوس على الشاشة للقفز',18,150);
+updateInfo();
+</script>
+</body>
+</html>
