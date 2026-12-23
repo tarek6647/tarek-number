@@ -8,7 +8,7 @@
 *{box-sizing:border-box}
 body{margin:0;padding:8px;font-family:Arial,sans-serif;text-align:center;background:#bfeaff;overflow:hidden}
 h2{margin:6px;color:#245;font-size:26px}
-#info{font-size:19px;font-weight:bold;margin:6px;color:#245}
+#info{font-size:18px;font-weight:bold;margin:6px;color:#245}
 #game{display:block;margin:auto;width:96vw;max-width:430px;height:auto;touch-action:none;border-radius:12px;background:#bfeaff}
 button{font-size:20px;padding:11px 22px;border:0;border-radius:28px;background:#ff9800;color:#fff;margin:10px 4px}
 #musicBtn{background:#4caf50}
@@ -17,7 +17,7 @@ button{font-size:20px;padding:11px 22px;border:0;border-radius:28px;background:#
 <body>
 
 <h2>🐰 قفزة الأرنب 🦊</h2>
-<div id="info">النقاط: 0 | طريق غابات 🌲</div>
+<div id="info">النقاط: 0 | الأفضل: 0 | طريق غابات 🌲</div>
 <canvas id="game" width="400" height="300"></canvas>
 <button id="startBtn">ابدأ اللعب</button>
 <button id="musicBtn">🔊 الموسيقى</button>
@@ -27,7 +27,8 @@ const c=document.getElementById('game');
 const x=c.getContext('2d');
 const info=document.getElementById('info');
 
-let y=220,vy=0,jumping=false,obs=[],score=0;
+let y=220,vy=0,jumps=0,obs=[],carrots=[],score=0;
+let best=Number(localStorage.getItem('rabbitBest')||0);
 let playing=false,speed=4,frame=0,move=0,audio=null;
 let musicOn=true,musicTimer=null,noteIndex=0;
 
@@ -80,16 +81,33 @@ if(musicTimer){clearInterval(musicTimer);musicTimer=null;}
 }
 
 function updateInfo(){
-info.textContent='النقاط: '+score+' | '+stage().name;
+info.textContent='النقاط: '+score+' | الأفضل: '+best+' | '+stage().name;
+}
+
+function addScore(n){
+let oldStage=Math.floor(score/10);
+score+=n;
+if(score>best){
+best=score;
+localStorage.setItem('rabbitBest',best);
+}
+updateInfo();
+if(Math.floor(score/10)>oldStage){
+beep(784,0.15);
+setTimeout(function(){beep(1047,0.2);},150);
+}
 }
 
 function jump(){
-if(playing&&!jumping){vy=-13;jumping=true;beep(784,0.12);}
+if(!playing||jumps>=2)return;
+vy=jumps===0?-13:-11;
+jumps++;
+beep(jumps===1?784:1047,0.12);
 }
 
 function start(){
 initAudio();
-y=220;vy=0;jumping=false;obs=[];score=0;
+y=220;vy=0;jumps=0;obs=[];carrots=[];score=0;
 speed=4;frame=0;move=0;noteIndex=0;playing=true;
 updateInfo();startMusic();requestAnimationFrame(loop);
 }
@@ -106,7 +124,7 @@ x.beginPath();x.moveTo(x1,y1);x.lineTo(x2,y2);x.stroke();
 
 function drawRabbit(px,py){
 let run=Math.sin(frame/3)*10;
-if(jumping)run=8;
+if(jumps>0)run=8;
 
 leg(px+18,py+38,px+8+run,py+52,'#9aa0a6');
 leg(px+48,py+38,px+58-run,py+52,'#9aa0a6');
@@ -178,12 +196,13 @@ drawFox(5,208);
 drawRabbit(105,208);
 
 x.fillStyle='rgba(255,255,255,0.92)';
-x.fillRect(55,75,290,115);
+x.fillRect(55,65,290,130);
 x.textAlign='center';
 x.font='bold 27px Arial';x.fillStyle='#d32f2f';
-x.fillText('الثعلب مسك الأرنب!',200,122);
+x.fillText('الثعلب مسك الأرنب!',200,108);
 x.font='22px Arial';x.fillStyle='#245';
-x.fillText('نقاطك: '+score,200,162);
+x.fillText('نقاطك: '+score,200,145);
+x.fillText('الأفضل: '+best,200,178);
 x.textAlign='left';
 }
 
@@ -193,7 +212,7 @@ frame++;move+=speed;
 drawBackground();
 
 vy+=0.7;y+=vy;
-if(y>=220){y=220;vy=0;jumping=false;}
+if(y>=220){y=220;vy=0;jumps=0;}
 
 let foxX=Math.min(-5,-55+score*2);
 let foxY=208+Math.abs(Math.sin(frame/4))*4;
@@ -205,6 +224,25 @@ const list=stage().obs;
 obs.push({x:410,type:list[Math.floor(Math.random()*list.length)],passed:false});
 }
 
+if(frame%150===75){
+carrots.push({x:410,y:Math.random()<0.5?175:235});
+}
+
+for(let i=0;i<carrots.length;i++){
+let carrot=carrots[i];
+carrot.x-=speed;
+x.font='36px Arial';
+x.fillText('🥕',carrot.x,carrot.y);
+
+if(carrot.x>60&&carrot.x<140&&Math.abs((carrot.y-15)-(y+10))<48){
+carrot.x=-100;
+addScore(2);
+beep(1319,0.1);
+setTimeout(function(){beep(1568,0.12);},90);
+}
+}
+carrots=carrots.filter(function(carrot){return carrot.x>-50;});
+
 for(let i=0;i<obs.length;i++){
 let o=obs[i];o.x-=speed;
 x.font='38px Arial';x.fillText(o.type,o.x,262);
@@ -212,12 +250,10 @@ x.font='38px Arial';x.fillText(o.type,o.x,262);
 if(o.x>75&&o.x<125&&y>185){gameOver();return;}
 
 if(!o.passed&&o.x<60){
-o.passed=true;score++;updateInfo();beep(1047,0.08);
+o.passed=true;
+addScore(1);
+beep(1047,0.08);
 if(score%5===0)speed+=0.5;
-if(score%10===0){
-beep(784,0.15);
-setTimeout(function(){beep(1047,0.2);},150);
-}
 }
 }
 
@@ -246,8 +282,10 @@ drawBackground();
 drawFox(-5,208);
 drawRabbit(55,208);
 x.textAlign='center';
-x.font='bold 22px Arial';x.fillStyle='#245';
-x.fillText('دوس ابدأ، وبعدين دوس على الشاشة للقفز',200,145);
+x.font='bold 21px Arial';x.fillStyle='#245';
+x.fillText('دوس ابدأ، واجمع الجزر 🥕',200,135);
+x.font='19px Arial';
+x.fillText('دوس مرتين في الهوا للقفزة المزدوجة',200,165);
 x.textAlign='left';
 updateInfo();
 </script>
