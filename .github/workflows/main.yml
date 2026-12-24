@@ -38,5 +38,5 @@ jobs:
           yes | buildozer android debug
       - uses: actions/upload-artifact@v4
         with:
-          name: tarek-number-apk
+          name: maro-games-apk
           path: bin/*.apk
