@@ -12,7 +12,7 @@ class Game(Widget):
         self.add_widget(self.label)
         self.state = 'menu'
         self.reset()
-           Clock.schedule_interval(self.update, 1 / 60)
+        Clock.schedule_interval(self.update, 1 / 60)
 
     def reset(self):
         self.lane = 0; self.x = 0.0; self.fox_x = 0.0
