@@ -136,7 +136,8 @@ class RabbitGame(Widget):
             for c in self.cars:
                 c[0] -= self.speed
                 if abs(c[0] - rx) < 75 and self.ry < 85:
-                    self.dead = True; self.state = "over"; self.label.text = "CRASH!\nTAP TO PLAY AGAIN"; self.music.stop() if self.music else None                    if self.fox_gap <= 55:
+                    self.dead = True; self.state = "over"; self.label.text = "CRASH!\nTAP TO PLAY AGAIN"; self.music.stop() if self.music else None                     
+                    if self.fox_gap <= 55:
                         self.state = "over"; self.label.text = "FOX GOT YOU!\nTAP TO PLAY AGAIN"
                         if self.music: self.music.stop()
             for c in self.carrots_list:
