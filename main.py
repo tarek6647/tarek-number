@@ -104,7 +104,7 @@ class RabbitGame(Widget):
         self.reset()
         Clock.schedule_interval(self.update, 1/60)
     def reset(self):
-        self.state = "ready"; self.ry = 0; self.vy = 0
+        self.state = "ready"; self.ry = 0; self.vy = 0; self.dead = False
         self.fox_gap = 260; self.score = 0; self.carrots = 0
         self.cars = []; self.carrots_list = []; self.timer = 0; self.speed = 6
         self.label.text = "TAP TO START"
@@ -136,9 +136,7 @@ class RabbitGame(Widget):
             for c in self.cars:
                 c[0] -= self.speed
                 if abs(c[0] - rx) < 75 and self.ry < 85:
-                    c[0] = -300; self.fox_gap -= 95
-                    if self.hit_s: self.hit_s.play()
-                    if self.fox_gap <= 55:
+                    self.dead = True; self.state = "over"; self.label.text = "CRASH!\nTAP TO PLAY AGAIN"; self.music.stop() if self.music else None                    if self.fox_gap <= 55:
                         self.state = "over"; self.label.text = "FOX GOT YOU!\nTAP TO PLAY AGAIN"
                         if self.music: self.music.stop()
             for c in self.carrots_list:
@@ -175,8 +173,8 @@ class RabbitGame(Widget):
                 Color(1,0.5,0); Triangle(points=[x-18,y+25,x+18,y+25,x,y-45])
                 Color(0,0.8,0); Triangle(points=[x-14,y+25,x,y+55,x+14,y+25])
         rx = w * 0.38
-        self.rabbit.size = (170, 170); self.rabbit.pos = (rx-85, ground + self.ry)
-        self.fox.size = (190, 170); self.fox.pos = (rx - self.fox_gap - 95, ground)
+        self.rabbit.size = (220,80) if self.dead else ((190,150) if self.timer%12<6 else (150,190)); self.rabbit.pos = (rx-110, ground-5) if self.dead else (rx-85, ground + self.ry + (22 if self.timer%12<6 else 0))
+        self.fox.size = (205,150) if (self.timer+6)%12<6 else (175,190); self.fox.pos = (rx - self.fox_gap - 95, ground + (18 if (self.timer+6)%12<6 else 0))
         self.label.size = (w, 160); self.label.pos = (0, h*0.62)
         self.score_l.size = (w, 50); self.score_l.pos = (0, h-60)
         self.score_l.text = f"Score: {self.score}   Carrots: {self.carrots}"
