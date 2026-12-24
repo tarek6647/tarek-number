@@ -199,6 +199,6 @@ class MaroApp(App):
         sm.add_widget(Menu(name="menu"))
         sm.add_widget(Guess(name="guess"))
         sm.add_widget(Rabbit(name="rabbit"))
-        return sm
+        return RabbitGame()
 
 MaroApp().run()
