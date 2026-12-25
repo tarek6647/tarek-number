@@ -94,6 +94,8 @@ class Game(Widget):
         Color(0.75,0.32,0.05)
         Line(points=[x-28,gy+30,x-46,gy+4+sw],width=7)
         Line(points=[x+28,gy+30,x+46,gy+4-sw],width=7)
+        ;Color(0.6,0.25,0.04);Line(points=[x-14,gy+30,x-30,gy+4-sw],width=7);Line(points=[x+14,gy+30,x+30,gy+4+sw],width=7)
+
         Color(0.95,0.48,0.08);Ellipse(pos=(x-52,gy+24),size=(104,56))
         Ellipse(pos=(x-105,gy+38),size=(66,34))
         Color(1,1,1);Ellipse(pos=(x-108,gy+42),size=(28,26))
@@ -108,7 +110,8 @@ class Game(Widget):
     def draw(self):
         W,H=self.width,self.height;gy=H*0.18
         self.label.size=(W,60);self.label.pos=(0,H-70)
-        stage=int(self.dist//2600)%6;name,sky,ground=STAGES[stage]
+        self.counter.pos=(W/2-110,H-130);self.counter.text='$ '+str(self.carrots)
+                            stage=int(self.dist//2600)%6;name,sky,ground=STAGES[stage]
         with self.canvas:
             self.canvas.clear()
             if self.state=='menu':
