@@ -6,8 +6,8 @@ from kivy.graphics import Color,Rectangle,Ellipse,Triangle,Line
 from kivy.clock import Clock
 from kivy.core.audio import SoundLoader
 
-def make_music(p):
-    notes=[523,659,784,1047,784,1047,880,784,659,784,523,659,784,659,587,523]
+def make_music(p,notes=None):
+    notes=notes or [523,659,784,1047,784,1047,880,784,659,784,523,659,784,659,587,523]
     data=b''
     for n in notes:
         for i in range(5512):
@@ -30,7 +30,7 @@ class Game(Widget):
         try:
             p=os.path.join(App.get_running_app().user_data_dir,'music.wav')
             make_music(p);m=SoundLoader.load(p)
-            if m:m.loop=True;m.play()
+            if m:m.loop=True;m.play();make_music(p[:-9]+'jump.wav',[400,800]);self.jump_snd=SoundLoader.load(p[:-9]+'jump.wav');make_music(p[:-9]+'coin.wav',[988,1319]);self.coin_snd=SoundLoader.load(p[:-9]+'coin.wav')
         except Exception:pass
         Clock.schedule_interval(self.update,1/60)
     def reset(self):
@@ -40,7 +40,7 @@ class Game(Widget):
     def on_touch_down(self,t):
         if self.state!='play':self.reset();self.state='play'
         elif self.jumps<2:
-            self.vy=620 if self.jumps==0 else 560;self.jumps+=1
+            self.vy=620 if self.jumps==0 else 560;self.jumps+=1;self.jump_snd and self.jump_snd.play()
         return True
     def update(self,dt):
         if self.state=='play':
@@ -69,7 +69,7 @@ class Game(Widget):
                     if self.gap<=68:self.gap=58;self.state='over'
             for f in list(self.food):
                 if abs(f[0]-rx)<48*s and abs(self.y+45*s-f[1])<58*s:
-                    self.food.remove(f);self.carrots+=1
+                    self.food.remove(f);self.carrots+=1;self.coin_snd and self.coin_snd.play()
                     self.gap=min(245,self.gap+18)
                     if self.carrots%10==0:self.reward=2
         self.draw()
@@ -163,8 +163,8 @@ class Game(Widget):
                 Color(0,0,0,0.35);Rectangle(pos=(0,0),size=(W,H))
         if self.state=='over':
             self.label.text=f'Rozy caught Maro! Carrots:{self.carrots} Tap again'
-        elif self.stumble>0:self.label.text='OUCH! Rozy is close!'
-        elif self.reward>0:self.label.text='GREAT! Maro grew bigger!'
+        elif self.stumble>0:self.label.text='Oops! Rozy is close!'
+        elif self.reward>0:self.label.text='Catch!! Maro grew bigger!'
         else:self.label.text=f'{name}  Carrots:{self.carrots}'
 
 class MaroRozy(App):
