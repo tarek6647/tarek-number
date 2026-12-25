@@ -6,11 +6,11 @@ from kivy.graphics import Color,Rectangle,Ellipse,Triangle,Line
 from kivy.clock import Clock
 from kivy.core.audio import SoundLoader
 
-def make_music(p,notes=None):
+def make_music(p,notes=None,dur=5512):
     notes=notes or [523,659,784,1047,784,1047,880,784,659,784,523,659,784,659,587,523]
     data=b''
     for n in notes:
-        for i in range(5512):
+        for i in range(dur):
             data+=struct.pack('<h',int(9000*math.sin(2*math.pi*n*i/22050)))
     w=wave.open(p,'wb');w.setnchannels(1);w.setsampwidth(2)
     w.setframerate(22050);w.writeframes(data);w.close()
@@ -26,7 +26,7 @@ class Game(Widget):
     def __init__(self,**kw):
         super().__init__(**kw)
         self.label=Label(text='',font_size=26,bold=True,color=(1,1,1,1))
-        self.add_widget(self.label);self.state='menu';self.reset()
+        self.add_widget(self.label);self.state='menu';self.reset();self.counter=Label(text='$ 0',font_size=36,bold=True,color=(1,0.85,0,1),size_hint=(None,None),size=(220,50));self.add_widget(self.counter)
         try:
             p=os.path.join(App.get_running_app().user_data_dir,'music.wav')
             make_music(p);m=SoundLoader.load(p)
@@ -69,16 +69,16 @@ class Game(Widget):
                     if self.gap<=68:self.gap=58;self.state='over'
             for f in list(self.food):
                 if abs(f[0]-rx)<48*s and abs(self.y+45*s-f[1])<58*s:
-                    self.food.remove(f);self.carrots+=1;self.coin_snd and self.coin_snd.play()
+                    self.food.remove(f);self.carrots+=1;self.coin_snd and self.coin_snd.play();self.counter.text='$ '+str(self.carrots)
                     self.gap=min(245,self.gap+18)
                     if self.carrots%10==0:self.reward=2
-        self.draw()
+        self.draw();self.counter.pos=(self.width/2-110,self.height-60)
     def rabbit(self,x,gy,s):
         sw=math.sin(self.phase)*16*s if self.y==0 else 10*s
         Color(0.85,0.85,0.88)
         Line(points=[x-18*s,gy+28*s,x-34*s,gy+4*s+sw],width=6*s)
-        Line(points=[x+22*s,gy+28*s,x+38*s,gy+4*s-sw],width=6*s)
-        Color(1,1,1);Ellipse(pos=(x-42*s,gy+22*s),size=(84*s,52*s))
+        Line(points=[x+22*s,gy+28*s,x+38*s,gy+4*s-sw],width=6*s);Color(0.65,0.65,0.7);Line(points=[x+32*s,gy+26*s,x+46*s,gy+4*s+sw],width=6*s)
+        Color(1,1,1);Ellipse(pos=(x-42*s,gy+22*s),size=(84*s,52*s));Color(0.65,0.65,0.7);Line(points=[x-8*s,gy+26*s,x-22*s,gy+4*s-sw],width=6*s)
         Ellipse(pos=(x-58*s,gy+48*s),size=(28*s,28*s))
         Ellipse(pos=(x+24*s,gy+52*s),size=(52*s,48*s))
         Ellipse(pos=(x+28*s,gy+92*s),size=(16*s,58*s))
