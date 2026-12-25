@@ -65,8 +65,8 @@ class Game(Widget):
             self.food=[f for f in self.food if f[0]>-50]
             for o in list(self.obs):
                 if abs(o[0]-rx)<42*s and self.y<o[1]-8 and self.stumble==0:
-                    self.obs.remove(o);self.stumble=0.9;self.gap-=82
-                    if self.gap<=68:self.gap=58;self.state='over'
+                    self.obs.remove(o);self.stumble=0.9;self.gap-=82;getattr(self,'hit_snd',None) and self.hit_snd.play() 
+                    if self.gap<=68:self.gap=58;self.state='over';getattr(self,'catch_snd',None) and self.catch_snd.play()
             for f in list(self.food):
                 if abs(f[0]-rx)<48*s and abs(self.y+45*s-f[1])<58*s:
                     self.food.remove(f);self.carrots+=1;self.coin_snd and self.coin_snd.play();self.counter.text='$ '+str(self.carrots)
