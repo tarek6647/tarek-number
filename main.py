@@ -30,7 +30,7 @@ class Game(Widget):
         try:
             p=os.path.join(App.get_running_app().user_data_dir,'music.wav')
             make_music(p);m=SoundLoader.load(p)
-            if m:m.loop=True;m.play();make_music(p[:-9]+'jump.wav',[400,800]);self.jump_snd=SoundLoader.load(p[:-9]+'jump.wav');make_music(p[:-9]+'coin.wav',[988,1319]);self.coin_snd=SoundLoader.load(p[:-9]+'coin.wav')
+            if m:m.loop=True;m.play();make_music(p[:-9]+'jump.wav',[400,800]);self.jump_snd=SoundLoader.load(p[:-9]+'jump.wav');make_music(p[:-9]+'coin.wav',[988,1319]);self.coin_snd=SoundLoader.load(p[:-9]+'coin.wav');make_music(p[:-9]+'hit.wav',[300,180]);self.hit_snd=SoundLoader.load(p[:-9]+'hit.wav');make_music(p[:-9]+'catch.wav',[900,600,350]);self.catch_snd=SoundLoader.load(p[:-9]+'catch.wav')
         except Exception:pass
         Clock.schedule_interval(self.update,1/60)
     def reset(self):
