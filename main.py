@@ -127,3 +127,41 @@ class Game(Widget):
                 x=((i*230-self.dist*0.35)%(W+230))-100
                 if env==0:
                     Color(0.45,0.28,0.12); Rectangle(pos=(x,gy),
+size=(16,75))
+                    Color(0.1,0.55,0.2); Ellipse(pos=(x-38,gy+65),size=(92,92))
+                elif env==1:
+                    Color(0.15,0.6,0.3); Rectangle(pos=(x,gy),size=(18,80))
+                elif env==3:
+                    Color(0.55,0.6,0.75); Rectangle(pos=(x,gy),size=(95,150+(i%3)*45))
+                    Color(1,1,0.6)
+                    for r in range(4): Rectangle(pos=(x+14,gy+25+r*32),size=(16,16))
+            Color(*ground); Rectangle(pos=(0,0),size=(W,gy))
+            Color(0,0,0,0.18)
+            for i in range(10):
+                x=((i*150-self.dist)%(W+150))-60
+                Rectangle(pos=(x,gy-28),size=(70,8))
+            for f in self.food:
+                Color(0.15,0.7,0.2); Triangle(points=[f[0],gy+f[1]+18,f[0]-12,gy+f[1]+42,f[0]+12,gy+f[1]+42])
+                Color(1,0.45,0.05); Triangle(points=[f[0]-13,gy+f[1]+20,f[0]+13,gy+f[1]+20,f[0],gy+f[1]-24])
+            for o in self.obs:
+                Color(0.45,0.28,0.14); Rectangle(pos=(o[0]-24,gy),size=(48,o[1]))
+                Color(0.6,0.4,0.2); Rectangle(pos=(o[0]-24,gy+o[1]-12),size=(48,12))
+            rx=W*0.34; scale=1+min(4,self.carrots//10)*0.18
+            self.fox(rx-self.gap,gy)
+            self.rabbit(rx,gy+self.y,scale)
+            if self.state=='over':
+                Color(0,0,0,0.45); Rectangle(pos=(0,0),size=(W,H))
+        if self.state=='over':
+            self.label.text=f'Rozy caught Maro!  Carrots: {self.carrots}  Tap again'
+        elif self.reward>0:
+            self.label.text='GREAT! Maro grew bigger!'
+        else:
+            self.label.text=f'Level {int(self.dist//900)+1}   Carrots: {self.carrots}'
+
+class MaroRozy(App):
+    def build(self):
+        self.title='Maro VS Rozy'
+        return Game()
+
+if __name__=='__main__':
+    MaroRozy().run() 
