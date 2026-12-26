@@ -34,23 +34,25 @@ def voice(name,parts):
     for dur,f0a,f0b,fa,fb in parts:
         n=int(22050*dur)
         for i in range(n):
-            env=math.sin(math.pi*i/n)
+            env=min(1,i/900,(n-i)/900)
             if fa<0:out.append(0);continue
-            if fa==0:out.append(random.uniform(-1,1)*7000*env);continue
+            if fa==0:out.append(random.uniform(-1,1)*9000*env);continue
             f0=f0a+(f0b-f0a)*i/n;val=0
-            for h in range(1,14):
+            for h in range(1,16):
                 fr=h*f0
-                amp=math.exp(-((fr-fa)/260)**2)+0.65*math.exp(-((fr-fb)/380)**2)
+                amp=math.exp(-((fr-fa)/175)**2)+0.8*math.exp(-((fr-fb)/270)**2)
                 val+=amp/h*math.sin(2*math.pi*fr*i/22050)
-            out.append(val*5200*env)
+            out.append(val*9000*env)
     return make_wav(name,out)
 
 def crunch_sound():
-    out=[];last=0
-    for i in range(3400):
-        n=random.uniform(-1,1)
-        last=last*0.5+n*0.5
-        out.append(last*15000*(1-i/3400))
+    out=[];prev=0;imp=0
+    for i in range(3000):
+        if random.random()<0.055:imp=random.uniform(0.7,1.3)
+        imp*=0.82
+        n=random.uniform(-1,1)*imp
+        out.append((n-prev)*19000*(1-i/3000)**0.6)
+        prev=n
     return make_wav('crunch.wav',out)
 
 class Game(Widget):
@@ -60,13 +62,13 @@ class Game(Widget):
         self.counter=Label(font_size=40,bold=True,color=(1,0.55,0.1,1),halign='left',valign='middle',outline_width=2,outline_color=(0,0,0,1))
         self.add_widget(self.label);self.add_widget(self.counter)
         self.music=tones('music.wav',[392,523,659,784,659,523,440,587,740,880,740,587],0.22,4200)
-        if self.music:self.music.loop=True;self.music.volume=0.35
+        if self.music:self.music.loop=True;self.music.volume=0.35;self.music.play()
         self.crunch=crunch_sound()
-        if self.crunch:self.crunch.volume=0.65
+        if self.crunch:self.crunch.volume=0.8
         self.point=tones('point.wav',[880,1318],0.11,12000)
         self.jump=sweep('jump.wav',320,760,0.2,7500)
-        self.oops=voice('oops.wav',[(0.3,360,290,420,850),(0.14,0,0,0,0)])
-        self.ohno=voice('ohno.wav',[(0.34,400,300,520,920),(0.1,0,0,-1,-1),(0.5,340,210,520,920)])
+        self.oops=voice('oops.wav',[(0.42,380,310,430,880),(0.07,0,0,-1,-1),(0.16,0,0,0,0)])
+        self.ohno=voice('ohno.wav',[(0.45,430,330,540,950),(0.14,0,0,-1,-1),(0.18,300,280,300,650),(0.55,360,220,540,950)])
         self.reset();self.state='menu'
         Clock.schedule_interval(self.update,1/60)
 
@@ -76,7 +78,9 @@ class Game(Widget):
         self.stumble=0;self.reward=0;self.level=1;self.escape=0;self.duck=0;self.banner=0
 
     def on_touch_down(self,t):
-        self.ty=t.y;self.swiped=False;return True
+        self.ty=t.y;self.swiped=False
+        if self.music and self.music.state!='play':self.music.play()
+        return True
 
     def on_touch_move(self,t):
         if self.ty-t.y>55 and not self.swiped:
@@ -88,7 +92,7 @@ class Game(Widget):
         if self.swiped:return True
         if self.state!='play':
             self.reset();self.state='play'
-            if self.music:self.music.stop();self.music.play()
+            if self.music and self.music.state!='play':self.music.play()
         elif self.y==0 and self.duck<=0:
             self.vy=980
             if self.jump:self.jump.stop();self.jump.play()
