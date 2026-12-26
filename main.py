@@ -1,101 +1,158 @@
-import random,math,os,wave,struct
+import math,random,wave,struct,os
 from kivy.app import App
 from kivy.uix.widget import Widget
 from kivy.uix.label import Label
-from kivy.graphics import Color,Rectangle,Ellipse,Triangle,Line
+from kivy.graphics import Color,Rectangle,Ellipse,Line,Triangle
 from kivy.clock import Clock
 from kivy.core.audio import SoundLoader
 
-def make_music(p,notes=None,dur=5512):
-    notes=notes or [523,659,784,1047,784,1047,880,784,659,784,523,659,784,659,587,523]
-    data=b''
-    for n in notes:
-        for i in range(dur):
-            data+=struct.pack('<h',int(24000*math.sin(2*math.pi*n*i/22050)))
-    w=wave.open(p,'wb');w.setnchannels(1);w.setsampwidth(2)
-    w.setframerate(22050);w.writeframes(data);w.close()
+STAGES=[('Forest Day',(0.45,0.8,1),(0.25,0.65,0.3)),('Forest Night',(0.05,0.08,0.25),(0.1,0.3,0.18)),('Desert Day',(0.65,0.85,1),(0.95,0.8,0.45)),('Desert Night',(0.08,0.1,0.3),(0.55,0.42,0.25)),('Rainy Day',(0.45,0.55,0.7),(0.3,0.45,0.35)),('City Night',(0.07,0.09,0.22),(0.25,0.25,0.3))]
 
-STAGES=[('Forest Day',(0.45,0.8,1),(0.25,0.65,0.3)),
-('Forest Night',(0.05,0.08,0.25),(0.1,0.3,0.18)),
-('Desert Day',(1,0.85,0.55),(0.95,0.75,0.4)),
-('Desert Night',(0.12,0.1,0.3),(0.65,0.5,0.3)),
-('Muddy Road',(0.55,0.62,0.68),(0.42,0.28,0.16)),
-('City Road',(0.7,0.85,1),(0.35,0.35,0.4))]
+def make_wav(name,samples):
+    p=os.path.join(os.getcwd(),name)
+    with wave.open(p,'w') as w:
+        w.setnchannels(1);w.setsampwidth(2);w.setframerate(22050)
+        w.writeframes(b''.join(struct.pack('<h',max(-32767,min(32767,int(x)))) for x in samples))
+    return SoundLoader.load(p)
+
+def tones(name,notes,dur=0.14,vol=9000):
+    out=[]
+    for f in notes:
+        for i in range(int(22050*dur)):
+            out.append(math.sin(2*math.pi*f*i/22050)*vol*(1-i/(22050*dur)*0.5))
+    return make_wav(name,out)
+
+def crunch_sound():
+    out=[];last=0
+    for b in range(3):
+        for i in range(2600):
+            n=random.uniform(-1,1)
+            last=last*0.55+n*0.45
+            out.append(last*26000*(1-i/2600))
+        out += [0]*700
+    return make_wav('crunch.wav',out)
 
 class Game(Widget):
     def __init__(self,**kw):
         super().__init__(**kw)
-        self.label=Label(text='',font_size=26,bold=True,color=(1,1,1,1))
-        self.add_widget(self.label);self.state='menu';self.reset();self.counter=Label(text='$ 0',font_size=36,bold=True,color=(1,0.85,0,1),size_hint=(None,None),size=(220,50));self.add_widget(self.counter)
-        try:
-            p=os.path.join(App.get_running_app().user_data_dir,'music.wav')
-            make_music(p);m=SoundLoader.load(p)
-            if m:m.loop=True;m.play();make_music(p[:-9]+'jump.wav',[400,800]);self.jump_snd=SoundLoader.load(p[:-9]+'jump.wav');make_music(p[:-9]+'coin.wav',[660,880,1319]);self.coin_snd=SoundLoader.load(p[:-9]+'coin.wav');make_music(p[:-9]+'hit.wav',[300,180]);self.hit_snd=SoundLoader.load(p[:-9]+'hit.wav');make_music(p[:-9]+'catch.wav',[900,600,350]);self.catch_snd=SoundLoader.load(p[:-9]+'catch.wav')
-        except Exception:pass
+        self.label=Label(font_size=34,bold=True,color=(1,1,1,1))
+        self.counter=Label(font_size=38,bold=True,color=(1,1,1,1))
+        self.add_widget(self.label);self.add_widget(self.counter)
+        self.music=tones('music.wav',[392,523,659,784,659,523,440,587,740,880,740,587],0.22,4200)
+        if self.music:self.music.loop=True;self.music.volume=0.35
+        self.crunch=crunch_sound()
+        if self.crunch:self.crunch.volume=1
+        self.point=tones('point.wav',[880,1318],0.11,10000)
+        self.hit=tones('hit.wav',[180,120],0.16,11000)
+        self.catch=tones('catch.wav',[520,390,260,170],0.18,11000)
+        self.reset();self.state='menu'
         Clock.schedule_interval(self.update,1/60)
+
     def reset(self):
-        self.y=self.vy=self.jumps=self.phase=self.dist=0
-        self.carrots=0;self.gap=235;self.reward=self.stumble=0
-        self.obs=[];self.food=[];self.spawn=1.2;self.fspawn=0.7
+        self.y=0;self.vy=0;self.dist=0;self.phase=0;self.obs=[];self.food=[]
+        self.spawn=1;self.fspawn=0.7;self.carrots=0;self.score=0;self.gap=170
+        self.stumble=0;self.reward=0;self.level=1;self.escape=0;self.duck=0;self.banner=0
+
     def on_touch_down(self,t):
-        if self.state!='play':self.reset();self.state='play'
-        elif self.jumps<2:
-            self.vy=620 if self.jumps==0 else 560;self.jumps+=1;self.jump_snd and self.jump_snd.play()
+        self.ty=t.y;self.swiped=False;return True
+
+    def on_touch_move(self,t):
+        if self.ty-t.y>55 and not self.swiped:
+            self.swiped=True
+            if self.state=='play' and self.y==0:self.duck=0.6
         return True
+
+    def on_touch_up(self,t):
+        if self.swiped:return True
+        if self.state!='play':
+            self.reset();self.state='play'
+            if self.music:self.music.stop();self.music.play()
+        elif self.y==0 and self.duck<=0:
+            self.vy=980
+        return True
+
     def update(self,dt):
-        if self.state=='play':
-            speed=(275+int(self.dist//2600)*22)*(0.45 if self.stumble>0 else 1)
-            self.dist+=speed*dt;self.phase+=dt*14
-            self.stumble=max(0,self.stumble-dt);self.reward=max(0,self.reward-dt)
-            if self.stumble==0:self.gap=max(125,self.gap-dt*2.5)
-            if self.y>0 or self.vy>0:
-                self.vy-=1500*dt;self.y=max(0,self.y+self.vy*dt)
-                if self.y==0:self.jumps=self.vy=0
-            self.spawn-=dt;self.fspawn-=dt
-            if self.spawn<=0:
-                self.obs.append([self.width+60,random.choice([45,60,75])])
-                self.spawn=random.uniform(1.2,1.85)
-            if self.fspawn<=0:
-                self.food.append([self.width+60,random.choice([35,95,155])])
-                self.fspawn=random.uniform(0.8,1.5)
-            rx=self.width*0.36;s=1+min(4,self.carrots//10)*0.18
-            for o in self.obs:o[0]-=speed*dt
-            for f in self.food:f[0]-=speed*dt
-            self.obs=[o for o in self.obs if o[0]>-80]
-            self.food=[f for f in self.food if f[0]>-50]
-            for o in list(self.obs):
-                if abs(o[0]-rx)<42*s and self.y<o[1]-8 and self.stumble==0:
-                    self.obs.remove(o);self.stumble=0.9;self.gap-=82;getattr(self,'hit_snd',None) and self.hit_snd.play() 
-                    if self.gap<=68:self.gap=58;self.state='over';getattr(self,'catch_snd',None) and self.catch_snd.play()
-            for f in list(self.food):
-                if abs(f[0]-rx)<48*s and abs(self.y+45*s-f[1])<58*s:
-                    self.food.remove(f);self.carrots+=1;self.coin_snd and self.coin_snd.play();self.counter.text='$ '+str(self.carrots)
-                    self.gap=min(245,self.gap+18)
-                    if self.carrots%10==0:self.reward=2
-        self.draw();self.counter.pos=(self.width/2-110,self.height-60)
+        if self.state!='play':self.draw();return
+        speed=350+(self.level-1)*28
+        self.dist+=speed*dt;self.phase+=dt*13
+        self.stumble=max(0,self.stumble-dt);self.reward=max(0,self.reward-dt)
+        self.duck=max(0,self.duck-dt);self.banner=max(0,self.banner-dt)
+        if self.y>0 or self.vy>0:
+            self.y+=self.vy*dt;self.vy-=2400*dt
+            if self.y<=0:self.y=0;self.vy=0
+        self.gap=min(245,self.gap+dt*7)
+        if self.gap>=232:
+            self.escape+=dt
+            if self.escape>=5:
+                self.level+=1;self.escape=0;self.gap=155;self.banner=2.2
+                if self.point:self.point.play()
+        else:self.escape=max(0,self.escape-dt)
+        self.spawn-=dt;self.fspawn-=dt
+        if self.spawn<=0:
+            kinds=[0] if self.level<2 else [0,0,1,2]
+            self.obs.append([self.width+70,random.choice([48,62,76]),random.choice(kinds),0])
+            self.spawn=random.uniform(1.25,1.9)
+        if self.fspawn<=0:
+            self.food.append([self.width+60,random.choice([35,95,155])])
+            self.fspawn=random.uniform(0.85,1.5)
+        rx=self.width*0.36;s=1+min(4,self.carrots//10)*0.18
+        for o in self.obs:o[0]-=speed*dt
+        for f in self.food:f[0]-=speed*dt
+        self.obs=[o for o in self.obs if o[0]>-90]
+        self.food=[f for f in self.food if f[0]>-50]
+        for o in list(self.obs):
+            if o[2]==2 and not o[3] and o[0]<rx-55:
+                o[3]=1;self.score+=2;self.reward=1.2
+                if self.point:self.point.play()
+            hit=False
+            if abs(o[0]-rx)<42*s and self.stumble==0:
+                if o[2]==1:hit=self.duck<=0 and self.y<55
+                else:hit=self.y<o[1]-8
+            if hit:
+                self.obs.remove(o);self.stumble=0.9;self.gap-=82;self.escape=0
+                if self.hit:self.hit.play()
+                if self.gap<=68:
+                    self.gap=58;self.state='over'
+                    if self.music:self.music.stop()
+                    if self.catch:self.catch.play()
+        for f in list(self.food):
+            if abs(f[0]-rx)<48*s and abs(self.y+45*s-f[1])<58*s:
+                self.food.remove(f);self.carrots+=1;self.score+=1
+                self.gap=min(245,self.gap+18)
+                if self.crunch:self.crunch.stop();self.crunch.play()
+        self.draw()
+
     def rabbit(self,x,gy,s):
+        d=0.55 if self.duck>0 else 1
         sw=math.sin(self.phase)*16*s if self.y==0 else 10*s
         Color(0.85,0.85,0.88)
-        Line(points=[x-18*s,gy+28*s,x-34*s,gy+4*s+sw],width=6*s)
-        Line(points=[x+22*s,gy+28*s,x+38*s,gy+4*s-sw],width=6*s);Color(0.65,0.65,0.7);Line(points=[x+32*s,gy+26*s,x+46*s,gy+4*s+sw],width=6*s)
-        Color(1,1,1);Ellipse(pos=(x-42*s,gy+22*s),size=(84*s,52*s));Color(0.65,0.65,0.7);Line(points=[x-8*s,gy+26*s,x-22*s,gy+4*s-sw],width=6*s)
-        Ellipse(pos=(x-58*s,gy+48*s),size=(28*s,28*s))
-        Ellipse(pos=(x+24*s,gy+52*s),size=(52*s,48*s))
-        Ellipse(pos=(x+28*s,gy+92*s),size=(16*s,58*s))
-        Ellipse(pos=(x+48*s,gy+92*s),size=(16*s,58*s))
-        Color(1,0.65,0.75);Ellipse(pos=(x+33*s,gy+100*s),size=(7*s,42*s))
-        Ellipse(pos=(x+53*s,gy+100*s),size=(7*s,42*s))
+        Line(points=[x-18*s,gy+28*s*d,x-34*s,gy+4*s+sw],width=6*s)
+        Line(points=[x+22*s,gy+28*s*d,x+38*s,gy+4*s-sw],width=6*s)
+        Color(1,1,1);Ellipse(pos=(x-42*s,gy+22*s*d),size=(84*s,52*s*d))
+        Ellipse(pos=(x-58*s,gy+48*s*d),size=(28*s,28*s*d))
+        Ellipse(pos=(x+24*s,gy+52*s*d),size=(52*s,48*s*d))
+        if self.duck>0:
+            Ellipse(pos=(x+5*s,gy+78*s),size=(58*s,15*s))
+            Ellipse(pos=(x+8*s,gy+92*s),size=(52*s,14*s))
+        else:
+            Ellipse(pos=(x+28*s,gy+92*s),size=(16*s,58*s))
+            Ellipse(pos=(x+48*s,gy+92*s),size=(16*s,58*s))
+            Color(1,0.65,0.75)
+            Ellipse(pos=(x+33*s,gy+100*s),size=(7*s,42*s))
+            Ellipse(pos=(x+53*s,gy+100*s),size=(7*s,42*s))
         Color(0,0.45,0.95)
-        Triangle(points=[x+18*s,gy+58*s,x+48*s,gy+72*s,x+30*s,gy+38*s])
-        Color(0,0,0);Ellipse(pos=(x+58*s,gy+78*s),size=(8*s,10*s))
-        Color(1,0.45,0.6);Ellipse(pos=(x+72*s,gy+68*s),size=(9*s,7*s))
+        Triangle(points=[x+18*s,gy+58*s*d,x+48*s,gy+72*s*d,x+30*s,gy+38*s*d])
+        Color(0,0,0);Ellipse(pos=(x+58*s,gy+78*s*d),size=(8*s,10*s))
+        Color(1,0.45,0.6);Ellipse(pos=(x+72*s,gy+68*s*d),size=(9*s,7*s))
+
     def fox(self,x,gy):
         sw=math.sin(self.phase+2)*17
         Color(0.75,0.32,0.05)
         Line(points=[x-28,gy+30,x-46,gy+4+sw],width=7)
         Line(points=[x+28,gy+30,x+46,gy+4-sw],width=7)
-        Color(0.6,0.25,0.04);Line(points=[x-14,gy+30,x-30,gy+4-sw],width=7);Line(points=[x+14,gy+30,x+30,gy+4+sw],width=7)
-
+        Color(0.6,0.25,0.04)
+        Line(points=[x-14,gy+30,x-30,gy+4-sw],width=7)
+        Line(points=[x+14,gy+30,x+30,gy+4+sw],width=7)
         Color(0.95,0.48,0.08);Ellipse(pos=(x-52,gy+24),size=(104,56))
         Ellipse(pos=(x-105,gy+38),size=(66,34))
         Color(1,1,1);Ellipse(pos=(x-108,gy+42),size=(28,26))
@@ -103,22 +160,23 @@ class Game(Widget):
         Triangle(points=[x+42,gy+92,x+56,gy+128,x+66,gy+90])
         Triangle(points=[x+66,gy+92,x+84,gy+126,x+90,gy+88])
         Triangle(points=[x+78,gy+58,x+122,gy+70,x+80,gy+82])
-        Color(1,0.35,0.65)
-        Triangle(points=[x+30,gy+58,x+62,gy+72,x+44,gy+36])
+        Color(1,0.35,0.65);Triangle(points=[x+30,gy+58,x+62,gy+72,x+44,gy+36])
         Color(0,0,0);Ellipse(pos=(x+72,gy+80),size=(8,10))
         Ellipse(pos=(x+114,gy+66),size=(10,8))
+
     def draw(self):
         W,H=self.width,self.height;gy=H*0.18
         self.label.size=(W,60);self.label.pos=(0,H-70)
-        self.counter.pos=(W/2-110,H-130);self.counter.text='$ '+str(self.carrots)
-        stage=int(self.dist//2600)%6;name,sky,ground=STAGES[stage]
+        self.counter.size=(220,55);self.counter.pos=(W/2-70,H-132)
+        self.counter.text=str(self.carrots)+'   Score '+str(self.score)
+        stage=int(self.dist//6500)%6;name,sky,ground=STAGES[stage]
         with self.canvas:
             self.canvas.clear()
             if self.state=='menu':
                 Color(1,1,1);Rectangle(source='rozy.jpeg',pos=(0,0),size=(W,H))
-                self.label.text='Tap to Start';return
+                self.label.text='Tap to Start';self.counter.text='';return
             Color(*sky);Rectangle(pos=(0,0),size=(W,H))
-            if stage in(1,3):
+            if stage in(1,3,5):
                 Color(1,1,0.8);Ellipse(pos=(W*0.82,H*0.78),size=(55,55))
                 for i in range(35):
                     Ellipse(pos=((i*137)%W,H*0.55+(i*53)%(H*0.4)),size=(4,4))
@@ -138,15 +196,14 @@ class Game(Widget):
                     Line(points=[x+6,gy+78,x-28,gy+112],width=5)
                     Line(points=[x+6,gy+78,x+40,gy+108],width=5)
                 else:
-                    Color(0.55,0.6,0.75)
-                    Rectangle(pos=(x,gy),size=(95,150+(i%3)*45))
+                    Color(0.55,0.6,0.75);Rectangle(pos=(x,gy),size=(95,150+(i%3)*45))
                     Color(1,1,0.6)
                     for r in range(4):Rectangle(pos=(x+14,gy+25+r*32),size=(16,16))
             Color(*ground);Rectangle(pos=(0,0),size=(W,gy))
             Color(0,0,0,0.2)
             for i in range(10):
                 x=((i*150-self.dist)%(W+150))-60
-                Ellipse(pos=(x,gy-34),size=(78,14)) if stage==4 else Rectangle(pos=(x,gy-28),size=(70,8))
+                Rectangle(pos=(x,gy-28),size=(70,8))
             if stage==4:
                 Color(0.7,0.85,1)
                 for i in range(45):
@@ -158,18 +215,46 @@ class Game(Widget):
                 Color(1,0.45,0.05)
                 Triangle(points=[f[0]-13,gy+f[1]+20,f[0]+13,gy+f[1]+20,f[0],gy+f[1]-24])
             for o in self.obs:
-                Color(0.45,0.28,0.14);Rectangle(pos=(o[0]-24,gy),size=(48,o[1]))
-                Color(0.6,0.4,0.2);Rectangle(pos=(o[0]-24,gy+o[1]-12),size=(48,12))
+                if o[2]==1:
+                    Color(0.4,0.25,0.1);Rectangle(pos=(o[0]-55,gy+118),size=(110,24))
+                    Color(0.1,0.55,0.2);Ellipse(pos=(o[0]-65,gy+105),size=(130,55))
+                    Color(1,0.3,0.3)
+                    for k in range(4):Ellipse(pos=(o[0]-45+k*28,gy+112),size=(12,12))
+                elif o[2]==2:
+                    Color(0.15,0.65,0.25)
+                    Ellipse(pos=(o[0]-55,gy+5),size=(95,34))
+                    Ellipse(pos=(o[0]+25,gy+28),size=(42,36))
+                    Color(0.9,0.85,0.2);Ellipse(pos=(o[0]-35,gy+18),size=(18,12))
+                    Ellipse(pos=(o[0]-5,gy+18),size=(18,12))
+                    Color(1,0,0);Ellipse(pos=(o[0]+48,gy+48),size=(8,8))
+                    Line(points=[o[0]+66,gy+40,o[0]+88,gy+40],width=3)
+                else:
+                    cols=[(0.45,0.28,0.14),(0.55,0.5,0.45),(0.8,0.55,0.25),(0.35,0.35,0.4)]
+                    Color(*cols[(stage+self.level)%4])
+                    if (stage+self.level)%2:
+                        Ellipse(pos=(o[0]-28,gy),size=(56,o[1]))
+                    else:
+                        Rectangle(pos=(o[0]-24,gy),size=(48,o[1]))
+                        Rectangle(pos=(o[0]-24,gy+o[1]-12),size=(48,12))
             rx=W*0.36;s=1+min(4,self.carrots//10)*0.18
             self.fox(rx-self.gap,gy);self.rabbit(rx,gy+self.y,s)
+            cx,cy=W/2-105,H-105
+            Color(0.15,0.7,0.2);Triangle(points=[cx,cy+12,cx-11,cy+36,cx+11,cy+36])
+            Color(1,0.45,0.05);Triangle(points=[cx-12,cy+14,cx+12,cy+14,cx,cy-26])
             if self.state=='over':
                 Color(0,0,0,0.35);Rectangle(pos=(0,0),size=(W,H))
         if self.state=='over':
-            self.label.text=f'Rozy caught Maro! Carrots:{self.carrots} Tap again'
-        elif self.stumble>0:self.label.text='Oops! Rozy is close!'
-        elif self.reward>0:self.label.text='Catch!! Maro grew bigger!'
-        else:self.label.text=f'{name}  Carrots:{self.carrots}'
+            self.label.text=f'Rozy caught Maro! Score:{self.score} Tap again'
+        elif self.banner>0:
+            self.label.text=f'Level {self.level}!'
+        elif self.stumble>0:
+            self.label.text='Oops! Rozy is close!'
+        elif self.reward>0:
+            self.label.text='+2 Great jump!'
+        else:
+            self.label.text=f'Level {self.level} - {name}'
 
 class MaroRozy(App):
     def build(self):self.title='Maro VS Rozy';return Game()
+
 if __name__=='__main__':MaroRozy().run()
