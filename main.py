@@ -22,6 +22,29 @@ def tones(name,notes,dur=0.14,vol=9000):
             out.append(math.sin(2*math.pi*f*i/22050)*vol*(1-i/(22050*dur)*0.5))
     return make_wav(name,out)
 
+def sweep(name,a,b,dur=0.22,vol=8000):
+    out=[];ph=0
+    for i in range(int(22050*dur)):
+        f=a+(b-a)*i/(22050*dur);ph+=2*math.pi*f/22050
+        out.append(math.sin(ph)*vol*math.sin(math.pi*i/(22050*dur)))
+    return make_wav(name,out)
+
+def voice(name,parts):
+    out=[]
+    for dur,f0a,f0b,fa,fb in parts:
+        n=int(22050*dur)
+        for i in range(n):
+            env=math.sin(math.pi*i/n)
+            if fa<0:out.append(0);continue
+            if fa==0:out.append(random.uniform(-1,1)*7000*env);continue
+            f0=f0a+(f0b-f0a)*i/n;val=0
+            for h in range(1,14):
+                fr=h*f0
+                amp=math.exp(-((fr-fa)/260)**2)+0.65*math.exp(-((fr-fb)/380)**2)
+                val+=amp/h*math.sin(2*math.pi*fr*i/22050)
+            out.append(val*5200*env)
+    return make_wav(name,out)
+
 def crunch_sound():
     out=[];last=0
     for i in range(3400):
@@ -33,16 +56,17 @@ def crunch_sound():
 class Game(Widget):
     def __init__(self,**kw):
         super().__init__(**kw)
-        self.label=Label(font_size=34,bold=True,color=(1,1,1,1))
-        self.counter=Label(font_size=38,bold=True,color=(1,1,1,1))
+        self.label=Label(font_size=36,bold=True,color=(1,0.85,0,1),halign='left',valign='middle',outline_width=2,outline_color=(0,0,0,1))
+        self.counter=Label(font_size=40,bold=True,color=(1,0.55,0.1,1),halign='left',valign='middle',outline_width=2,outline_color=(0,0,0,1))
         self.add_widget(self.label);self.add_widget(self.counter)
         self.music=tones('music.wav',[392,523,659,784,659,523,440,587,740,880,740,587],0.22,4200)
         if self.music:self.music.loop=True;self.music.volume=0.35
         self.crunch=crunch_sound()
         if self.crunch:self.crunch.volume=0.65
         self.point=tones('point.wav',[880,1318],0.11,12000)
-        self.hit=tones('hit.wav',[180,120],0.16,11000)
-        self.catch=tones('catch.wav',[520,390,260,170],0.18,11000)
+        self.jump=sweep('jump.wav',320,760,0.2,7500)
+        self.oops=voice('oops.wav',[(0.3,360,290,420,850),(0.14,0,0,0,0)])
+        self.ohno=voice('ohno.wav',[(0.34,400,300,520,920),(0.1,0,0,-1,-1),(0.5,340,210,520,920)])
         self.reset();self.state='menu'
         Clock.schedule_interval(self.update,1/60)
 
@@ -67,6 +91,7 @@ class Game(Widget):
             if self.music:self.music.stop();self.music.play()
         elif self.y==0 and self.duck<=0:
             self.vy=980
+            if self.jump:self.jump.stop();self.jump.play()
         return True
 
     def update(self,dt):
@@ -108,17 +133,29 @@ class Game(Widget):
                 else:hit=self.y<o[1]-8
             if hit:
                 self.obs.remove(o);self.stumble=0.9;self.gap-=82;self.escape=0
-                if self.hit:self.hit.play()
                 if self.gap<=68:
                     self.gap=58;self.state='over'
                     if self.music:self.music.stop()
-                    if self.catch:self.catch.play()
+                    if self.ohno:self.ohno.play()
+                elif self.oops:self.oops.stop();self.oops.play()
         for f in list(self.food):
             if abs(f[0]-rx)<48*s and abs(self.y+45*s-f[1])<58*s:
                 self.food.remove(f);self.carrots+=1;self.score+=1
                 self.gap=min(245,self.gap+18)
                 if self.crunch:self.crunch.stop();self.crunch.play()
         self.draw()
+
+    def carrot(self,x,y,s=1):
+        Color(0.1,0.65,0.2)
+        Line(points=[x,y+16*s,x-14*s,y+42*s],width=5*s)
+        Line(points=[x,y+16*s,x,y+48*s],width=5*s)
+        Line(points=[x,y+16*s,x+14*s,y+42*s],width=5*s)
+        Color(1,0.5,0.05)
+        Triangle(points=[x-15*s,y+18*s,x+15*s,y+18*s,x,y-30*s])
+        Ellipse(pos=(x-15*s,y+8*s),size=(30*s,18*s))
+        Color(1,0.75,0.35)
+        Line(points=[x-8*s,y+2*s,x+3*s,y+2*s],width=3*s)
+        Line(points=[x-5*s,y-12*s,x+4*s,y-12*s],width=3*s)
 
     def rabbit(self,x,gy,s):
         d=0.55 if self.duck>0 else 1
@@ -167,8 +204,8 @@ class Game(Widget):
 
     def draw(self):
         W,H=self.width,self.height;gy=H*0.18
-        self.label.size=(W,60);self.label.pos=(0,H-70)
-        self.counter.size=(220,55);self.counter.pos=(W/2-70,H-132)
+        self.label.size=(W-36,60);self.label.pos=(18,H-70);self.label.text_size=self.label.size
+        self.counter.size=(W-90,55);self.counter.pos=(72,H-132);self.counter.text_size=self.counter.size
         self.counter.text=str(self.carrots)+'   Score '+str(self.score)
         stage=int(self.dist//6500)%6;name,sky,ground=STAGES[stage]
         with self.canvas.before:
@@ -211,10 +248,7 @@ class Game(Widget):
                     x=(i*83-self.dist*1.4)%W;y=H-((i*61+self.dist*2)%(H*0.75))
                     Line(points=[x,y,x-7,y-22],width=2)
             for f in self.food:
-                Color(0.15,0.7,0.2)
-                Triangle(points=[f[0],gy+f[1]+18,f[0]-12,gy+f[1]+42,f[0]+12,gy+f[1]+42])
-                Color(1,0.45,0.05)
-                Triangle(points=[f[0]-13,gy+f[1]+20,f[0]+13,gy+f[1]+20,f[0],gy+f[1]-24])
+                self.carrot(f[0],gy+f[1])
             for o in self.obs:
                 if o[2]==1:
                     Color(0.4,0.25,0.1);Rectangle(pos=(o[0]-55,gy+118),size=(110,24))
@@ -239,9 +273,7 @@ class Game(Widget):
                         Rectangle(pos=(o[0]-24,gy+o[1]-12),size=(48,12))
             rx=W*0.36;s=1+min(4,self.carrots//10)*0.18
             self.fox(rx-self.gap,gy);self.rabbit(rx,gy+self.y,s)
-            cx,cy=W/2-105,H-105
-            Color(0.15,0.7,0.2);Triangle(points=[cx,cy+12,cx-11,cy+36,cx+11,cy+36])
-            Color(1,0.45,0.05);Triangle(points=[cx-12,cy+14,cx+12,cy+14,cx,cy-26])
+            self.carrot(42,H-112,0.85)
             if self.state=='over':
                 Color(0,0,0,0.35);Rectangle(pos=(0,0),size=(W,H))
         if self.state=='over':
