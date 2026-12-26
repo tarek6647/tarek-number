@@ -94,7 +94,7 @@ class Game(Widget):
         Color(0.75,0.32,0.05)
         Line(points=[x-28,gy+30,x-46,gy+4+sw],width=7)
         Line(points=[x+28,gy+30,x+46,gy+4-sw],width=7)
-        ;Color(0.6,0.25,0.04);Line(points=[x-14,gy+30,x-30,gy+4-sw],width=7);Line(points=[x+14,gy+30,x+30,gy+4+sw],width=7)
+        Color(0.6,0.25,0.04);Line(points=[x-14,gy+30,x-30,gy+4-sw],width=7);Line(points=[x+14,gy+30,x+30,gy+4+sw],width=7)
 
         Color(0.95,0.48,0.08);Ellipse(pos=(x-52,gy+24),size=(104,56))
         Ellipse(pos=(x-105,gy+38),size=(66,34))
