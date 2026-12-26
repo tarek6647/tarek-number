@@ -111,7 +111,7 @@ class Game(Widget):
         W,H=self.width,self.height;gy=H*0.18
         self.label.size=(W,60);self.label.pos=(0,H-70)
         self.counter.pos=(W/2-110,H-130);self.counter.text='$ '+str(self.carrots)
-                            stage=int(self.dist//2600)%6;name,sky,ground=STAGES[stage]
+        stage=int(self.dist//2600)%6;name,sky,ground=STAGES[stage]
         with self.canvas:
             self.canvas.clear()
             if self.state=='menu':
