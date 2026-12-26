@@ -24,12 +24,10 @@ def tones(name,notes,dur=0.14,vol=9000):
 
 def crunch_sound():
     out=[];last=0
-    for b in range(3):
-        for i in range(2600):
-            n=random.uniform(-1,1)
-            last=last*0.55+n*0.45
-            out.append(last*26000*(1-i/2600))
-        out += [0]*700
+    for i in range(3400):
+        n=random.uniform(-1,1)
+        last=last*0.5+n*0.5
+        out.append(last*15000*(1-i/3400))
     return make_wav('crunch.wav',out)
 
 class Game(Widget):
@@ -41,8 +39,8 @@ class Game(Widget):
         self.music=tones('music.wav',[392,523,659,784,659,523,440,587,740,880,740,587],0.22,4200)
         if self.music:self.music.loop=True;self.music.volume=0.35
         self.crunch=crunch_sound()
-        if self.crunch:self.crunch.volume=1
-        self.point=tones('point.wav',[880,1318],0.11,10000)
+        if self.crunch:self.crunch.volume=0.65
+        self.point=tones('point.wav',[880,1318],0.11,12000)
         self.hit=tones('hit.wav',[180,120],0.16,11000)
         self.catch=tones('catch.wav',[520,390,260,170],0.18,11000)
         self.reset();self.state='menu'
@@ -96,7 +94,7 @@ class Game(Widget):
             self.food.append([self.width+60,random.choice([35,95,155])])
             self.fspawn=random.uniform(0.85,1.5)
         rx=self.width*0.36;s=1+min(4,self.carrots//10)*0.18
-        for o in self.obs:o[0]-=speed*dt
+        for o in self.obs:o[0]-=(speed+150 if o[2]==2 else speed)*dt
         for f in self.food:f[0]-=speed*dt
         self.obs=[o for o in self.obs if o[0]>-90]
         self.food=[f for f in self.food if f[0]>-50]
@@ -125,9 +123,12 @@ class Game(Widget):
     def rabbit(self,x,gy,s):
         d=0.55 if self.duck>0 else 1
         sw=math.sin(self.phase)*16*s if self.y==0 else 10*s
-        Color(0.85,0.85,0.88)
-        Line(points=[x-18*s,gy+28*s*d,x-34*s,gy+4*s+sw],width=6*s)
-        Line(points=[x+22*s,gy+28*s*d,x+38*s,gy+4*s-sw],width=6*s)
+        Color(0.72,0.72,0.76)
+        Line(points=[x-26*s,gy+26*s*d,x-40*s,gy+4*s-sw],width=6*s)
+        Line(points=[x+14*s,gy+26*s*d,x+28*s,gy+4*s+sw],width=6*s)
+        Color(0.88,0.88,0.9)
+        Line(points=[x-14*s,gy+28*s*d,x-28*s,gy+4*s+sw],width=6*s)
+        Line(points=[x+26*s,gy+28*s*d,x+42*s,gy+4*s-sw],width=6*s)
         Color(1,1,1);Ellipse(pos=(x-42*s,gy+22*s*d),size=(84*s,52*s*d))
         Ellipse(pos=(x-58*s,gy+48*s*d),size=(28*s,28*s*d))
         Ellipse(pos=(x+24*s,gy+52*s*d),size=(52*s,48*s*d))
@@ -170,8 +171,8 @@ class Game(Widget):
         self.counter.size=(220,55);self.counter.pos=(W/2-70,H-132)
         self.counter.text=str(self.carrots)+'   Score '+str(self.score)
         stage=int(self.dist//6500)%6;name,sky,ground=STAGES[stage]
-        with self.canvas:
-            self.canvas.clear()
+        with self.canvas.before:
+            self.canvas.before.clear()
             if self.state=='menu':
                 Color(1,1,1);Rectangle(source='rozy.jpeg',pos=(0,0),size=(W,H))
                 self.label.text='Tap to Start';self.counter.text='';return
@@ -222,12 +223,12 @@ class Game(Widget):
                     for k in range(4):Ellipse(pos=(o[0]-45+k*28,gy+112),size=(12,12))
                 elif o[2]==2:
                     Color(0.15,0.65,0.25)
-                    Ellipse(pos=(o[0]-55,gy+5),size=(95,34))
-                    Ellipse(pos=(o[0]+25,gy+28),size=(42,36))
-                    Color(0.9,0.85,0.2);Ellipse(pos=(o[0]-35,gy+18),size=(18,12))
-                    Ellipse(pos=(o[0]-5,gy+18),size=(18,12))
-                    Color(1,0,0);Ellipse(pos=(o[0]+48,gy+48),size=(8,8))
-                    Line(points=[o[0]+66,gy+40,o[0]+88,gy+40],width=3)
+                    Ellipse(pos=(o[0]-40,gy+5),size=(95,34))
+                    Ellipse(pos=(o[0]-67,gy+28),size=(42,36))
+                    Color(0.9,0.85,0.2);Ellipse(pos=(o[0]-20,gy+18),size=(18,12))
+                    Ellipse(pos=(o[0]+10,gy+18),size=(18,12))
+                    Color(1,0,0);Ellipse(pos=(o[0]-56,gy+48),size=(8,8))
+                    Line(points=[o[0]-66,gy+40,o[0]-88,gy+40],width=3)
                 else:
                     cols=[(0.45,0.28,0.14),(0.55,0.5,0.45),(0.8,0.55,0.25),(0.35,0.35,0.4)]
                     Color(*cols[(stage+self.level)%4])
